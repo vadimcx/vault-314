@@ -1,0 +1,23 @@
+# Only files used by the Dockerfile enter the build context.
+**
+!Dockerfile
+!packages.txt
+!custom-extensions/
+!custom-extensions/**
+!custom-skills/
+!custom-skills/**
+!defaults/
+!defaults/**
+!docker/
+!docker/init.sh
+!docker/startup.sh
+
+# Never send local artifacts, even inside allowed directories.
+**/.DS_Store
+**/.gitkeep
+**/__pycache__/
+**/*.pyc
+**/node_modules/
+**/.env
+**/.env.*
+**/.git/

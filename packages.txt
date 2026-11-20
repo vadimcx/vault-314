@@ -1,0 +1,9 @@
+# Pi packages (extensions, skills, prompts, themes)
+# npm:pi-mcp-adapter@latest
+# npm:pi-web-access@latest
+# npm:pi-subagents@latest
+# npm:@juicesharp/rpiv-ask-user-question@latest
+npm:pi-mcp-adapter@7.0.1
+npm:pi-web-access@0.48.0
+npm:pi-subagents@0.89.1
+npm:@juicesharp/rpiv-ask-user-question@2.15.0

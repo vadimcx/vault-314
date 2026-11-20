@@ -1,0 +1,17 @@
+# Local configuration and sensitive backups
+.env
+.env.*
+!.env.example
+backups/
+
+# Local operating system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Local test and dependency artifacts
+__pycache__/
+*.py[cod]
+node_modules/

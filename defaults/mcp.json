@@ -1,0 +1,15 @@
+
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "playwright-mcp",
+      "args": [
+        "--headless",
+        "--browser",
+        "chromium",
+        "--user-data-dir",
+        "/home/pi/tools/browser/profile"
+      ]
+    }
+  }
+}
