@@ -1,10 +1,25 @@
 # 2Container4Pi
 
-Pi in Docker with persistent storage, selected host folders, web search, a headless browser, subagents and development skills.
+Dockerized Pi with persistent storage, selectable host folders, web search, a headless browser preconfigured via Playwright MCP inside the container, questions with selectable answers and subagents.
 
 ## Start
 
-Install and start Docker with Compose. In the project folder, create `.env` if it does not exist:
+### Prerequisites
+
+- Docker
+- Docker Compose
+- WSL on Windows *(or use equivalent PowerShell commands)*
+
+### Setup
+
+Clone this repository and enter its folder:
+
+```bash
+git clone https://github.com/vadimcx/2container4pi.git
+cd 2container4pi
+```
+
+If you already cloned it, enter the existing `2container4pi` folder instead. Create `.env` there if it does not exist:
 
 ```bash
 cp -n .env.example .env
@@ -18,7 +33,29 @@ Edit these values in `.env` to point to existing absolute host folders:
 | `HOST_EXCHANGE` | `/workspace/exchange` | Read, write, delete |
 | `HOST_READONLY` | `/workspace/readonly` | Read-only |
 
-Then validate, build and start:
+### Workspace example
+
+Suppose your host has these existing folders:
+
+```text
+/home/alex/projects/MyProject
+/home/alex/exchange
+/home/alex/reference
+```
+
+Set the parent projects folder and the other paths in `.env`:
+
+```dotenv
+HOST_PROJECTS=/home/alex/projects
+HOST_EXCHANGE=/home/alex/exchange
+HOST_READONLY=/home/alex/reference
+```
+
+Inside the container, `/home/alex/projects/MyProject` is available as `/workspace/projects/MyProject`. Select `MyProject` in the startup menu to work on it. Changes there affect the host files. Replace the example paths with your own.
+
+### Launch
+
+Validate, build and start:
 
 ```bash
 docker compose config --quiet
@@ -26,7 +63,7 @@ docker compose build --pull
 docker compose run --rm pi
 ```
 
-On Windows, use WSL or equivalent PowerShell commands. Keep read-only folders outside writable mounts. On Linux, the container user has UID/GID `1000`.
+Keep read-only folders outside writable mounts. On Linux, the container user has UID/GID `1000`.
 
 Select a project or `0` for the workspace. Authenticate with `/login`, where supported, or set an API key in `.env`. Keep `.env` and credentials private.
 
@@ -39,24 +76,40 @@ Select a project or `0` for the workspace. Authenticate with `/login`, where sup
 
 In the menu, `m` updates model catalogs, `e` updates installed Pi packages, and `q` quits. Explicit commands, custom working directories and non-interactive input skip the menu.
 
+## Included components
+
+The packages in [`packages.txt`](packages.txt) are installed by default:
+
+- [pi-mcp-adapter](https://www.npmjs.com/package/pi-mcp-adapter) — connects MCP tools.
+- [pi-web-access](https://www.npmjs.com/package/pi-web-access) — web search and page access.
+- [pi-subagents](https://www.npmjs.com/package/pi-subagents) — delegates work to subagents.
+- [rpiv-ask-user-question](https://www.npmjs.com/package/@juicesharp/rpiv-ask-user-question) — structured questions for the user.
+
+Also included:
+
+- Playwright MCP and headless Chromium for browser access.
+- Custom [`pi-info.ts`](custom-extensions/pi-info.ts) extension for the startup header.
+- [`ponytail`](custom-skills/ponytail/SKILL.md) and [`ponytail-review`](custom-skills/ponytail-review/SKILL.md) skills, providing the agent with development and review workflows.
+- [`defaults/AGENTS.md`](defaults/AGENTS.md), providing the agent with global instructions.
+
 ## How to update
 
-- To update Pi, change `PI_VERSION` in `.env`, then rebuild and start:
+- Change `PI_VERSION` in `.env` to update Pi. Rebuild after changing image versions or bundled files:
 
   ```bash
   docker compose build --pull
   docker compose run --rm pi
   ```
 
-  Rebuild after changing other image versions or bundled files too. Add `--no-cache` to the build to refresh OS packages and floating versions.
-- Normal starts initialize only an empty agent volume; existing volumes are left untouched. To apply bundled updates to an existing volume, review the switches below, back up custom edits, then run:
+  Add `--no-cache` to refresh OS packages and floating versions.
+- Normal starts initialize only an empty agent volume. To apply bundled updates to an existing volume, set the switches below in `.env`, then run:
 
   ```bash
   docker compose run --rm -e PI_FORCE_INIT=true pi
   ```
 
-  Alternatively, set `PI_FORCE_INIT=true` in `.env` before starting. Set it back to `false` afterward, or initialization will run on every start.
-- Set the switches in `.env` **before** initialization. All default to `true`; to update only selected items, leave those `true` and set the others to `false`. A `false` switch skips installation and overwrites, including on a fresh volume; it does not remove or disable existing content.
+  Alternatively, set `PI_FORCE_INIT=true` in `.env`; reset it to `false` afterward to avoid initialization on every start.
+- All switches default to `true`. Set a switch to `false` to skip its installation and overwrites, even on a fresh volume. This does not remove or disable existing content.
 
 | Switch | When `true` during initialization |
 |---|---|
@@ -68,9 +121,10 @@ In the menu, `m` updates model catalogs, `e` updates installed Pi packages, and 
 | `PI_INSTALL_DEFAULT_MODELS` | Copy `defaults/models.json` |
 | `PI_INSTALL_DEFAULT_SETTINGS` | Copy `defaults/settings.json` before package installation |
 
-Enabled copies overwrite matching files, including whole JSON files, rather than merging them. Other files, symlinks and file/directory conflicts are preserved. Removed source files are not deleted from the volume; missing copies return on the next enabled initialization. Package installation can still modify `settings.json` when its copy switch is off. Package failures warn and continue; rerun initialization to retry.
-
-Never use `docker compose down -v` for upgrades: it removes the persistent volumes. A Node.js major upgrade may require reinstalling persistent native dependencies.
+- Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
+- Removed source files stay in the volume; missing copies return on the next enabled initialization.
+- Package installation may modify `settings.json` even when its copy switch is off. Failed package installations warn and continue; rerun initialization to retry.
+- **Never use `docker compose down -v` for upgrades:** it deletes the persistent volumes. A Node.js major upgrade may require reinstalling persistent native dependencies.
 
 ## Persistence and access
 
@@ -79,25 +133,12 @@ Never use `docker compose down -v` for upgrades: it removes the persistent volum
 | `pi-agent-data` | `/home/pi/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
 | `pi-tools` | `/home/pi/tools` | Tools, dependencies, browser profiles |
 
+- Pi can install tools and dependencies in the volumes for use across restarts.
 - Volume names are shared across checkouts on the same Docker daemon; do not run instances in parallel.
-- Writable mounts allow changes and deletion on the host. The agent and installed packages can access those mounts, credentials and the network; use trusted packages and projects.
+- Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
 - Host MCP servers may be reachable through `host.docker.internal`; Playwright and Chromium run inside the container.
-- Root `AGENTS.md` governs this repository; `defaults/AGENTS.md` provides the container's global Pi instructions.
+- Root `AGENTS.md` governs this repository; `defaults/AGENTS.md` provides global Pi instructions.
 
-## Review and tests
+## Documentation
 
-| Check | Result |
-|---|---|
-| Unit tests | 53 passed |
-| Compose configuration | Validated |
-| Forced initialization | A failed forced update on a marked volume is not retried automatically; inspect the error and rerun explicitly. |
-| Partial updates | Initialization is not transactional; a later error may leave earlier files updated. |
-| Coverage | Static review only; no penetration test, Docker integration test or dependency vulnerability audit. |
-
-Run unit tests with Node.js, Bash and Python 3:
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
-```
-
-Tests mock Pi and do not require Docker or API calls.
+For architecture, initialization and data boundaries, see [architecture.md](documentation/architecture.md).
