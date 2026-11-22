@@ -17,6 +17,17 @@ if [ "$#" -ne 1 ] || [ "$1" != pi ] || \
     exec "$@"
 fi
 
+# Clear the visible screen once, leaving terminal scrollback intact.
+if [[ ${TERM:-dumb} != dumb ]]; then
+    clear -x 2>/dev/null || true
+fi
+
+section_rule='─────────────────────'
+
+menu_item() {
+    printf '  │ %3s) %s\n' "$1" "$2"
+}
+
 run_update() {
     local label="$1"
     local status
@@ -36,7 +47,7 @@ run_update() {
 
 while true; do
     # Rescan on each visit so changes made during maintenance are visible.
-    projects=()
+    projects=("$workspace")
     for directory in "$projects_dir/"*; do
         # Only direct, accessible, non-hidden project directories; no symlinks.
         [ -d "$directory" ] || continue
@@ -45,25 +56,41 @@ while true; do
         projects+=("$directory")
     done
 
-    printf '\n'
-    printf '  +------------------------------------------+\n'
-    printf '  |               2Container4Pi              |\n'
-    printf '  +------------------------------------------+\n'
-    printf '\n  Projects\n  --------\n'
-    if [ "${#projects[@]}" -eq 0 ]; then
-        printf '    No project directories found.\n'
-    else
-        for index in "${!projects[@]}"; do
-            # Shell-escape control characters to prevent terminal injection.
-            # Paths themselves remain unchanged in the array.
-            printf '    %d) %q\n' "$((index + 1))" "${projects[$index]##*/}"
-        done
+    printf '%s\n' '' \
+        '  ╔═══╗╔═══╗         ╔╗                   ╔╗ ╔╗╔═══╗' \
+        '  ║╔═╗║║╔═╗║        ╔╝╚╗                  ║║ ║║║╔═╗║' \
+        '  ╚╝╔╝║║║ ╚╝╔══╗╔═╗ ╚╗╔╝╔══╗ ╔╗╔═╗ ╔══╗╔═╗║╚═╝║║╚═╝║╔╗' \
+        '  ╔═╝╔╝║║ ╔╗║╔╗║║╔╗╗ ║║ ╚ ╗║ ╠╣║╔╗╗║╔╗║║╔╝╚══╗║║╔══╝╠╣' \
+        '  ║║╚═╗║╚═╝║║╚╝║║║║║ ║╚╗║╚╝╚╗║║║║║║║║═╣║║    ║║║║   ║║' \
+        '  ╚═══╝╚═══╝╚══╝╚╝╚╝ ╚═╝╚═══╝╚╝╚╝╚╝╚══╝╚╝    ╚╝╚╝   ╚╝' \
+        '' \
+        "  ┌${section_rule} Folders ${section_rule}"
+    for index in "${!projects[@]}"; do
+        name=/
+        if (( index > 0 )); then
+            name=${projects[$index]##*/}
+            # Show common names as-is; escape anything that could contain terminal controls.
+            if [[ "$name" == *[![:alnum:]_.\ -]* ]]; then
+                printf -v name '%q' "$name"
+            fi
+        fi
+        if (( index % 2 == 1 )); then
+            # shortcut: long rows may wrap; fit names to terminal width if needed.
+            printf '  │ %3s) %-24s    %3s) %s\n' "$((index - 1))" "$left" "$index" "$name"
+        elif (( index + 1 < ${#projects[@]} )); then
+            left=$name
+        else
+            menu_item "$index" "$name"
+        fi
+    done
+    if (( ${#projects[@]} == 1 )); then
+        printf '  │      No project directories found.\n'
     fi
-    printf '\n  Actions\n  -------\n'
-    printf '    0) Start Pi in the workspace\n'
-    printf '    m) Update model catalogs\n    e) Update extensions (installed Pi packages)\n'
-    printf '    q) Cancel\n\n'
-    printf '  Selection: '
+    printf '%s\n' "  ├${section_rule} Actions ${section_rule}"
+    menu_item a 'Update model catalogs'
+    menu_item b 'Update extensions (installed Pi packages)'
+    menu_item c 'Cancel'
+    printf '  ╰%s─────────%s\n  Selection: ' "$section_rule" "$section_rule"
     if ! IFS= read -r choice; then
         printf '\n[pi-startup] Selection cancelled.\n' >&2
         exit 130
@@ -71,18 +98,18 @@ while true; do
 
     case "$choice" in
         0) exec "$@" ;;
-        m|M) run_update 'Model catalogs' --models; continue ;;
-        e|E) run_update 'Extensions' --extensions; continue ;;
-        q|Q) exit 0 ;;
+        a|A) run_update 'Model catalogs' --models; continue ;;
+        b|B) run_update 'Extensions' --extensions; continue ;;
+        c|C) exit 0 ;;
     esac
 
     # Compare strings instead of evaluating user input as shell arithmetic.
     for index in "${!projects[@]}"; do
-        if [ "$choice" = "$((index + 1))" ]; then
+        if [ "$choice" = "$index" ]; then
             cd -- "${projects[$index]}"
             exec "$@"
         fi
     done
 
-    printf 'Please enter one of the listed numbers, m, e, or q.\n'
+    printf 'Please enter one of the listed numbers, a, b, or c.\n'
 done

@@ -2,6 +2,8 @@
 
 Dockerized Pi with persistent storage, selectable host folders, web search, a headless browser preconfigured via Playwright MCP inside the container, questions with selectable answers and subagents.
 
+![2Container4Pi demo](documentation/img/2container4Pi_dem.gif)
+
 ## Start
 
 ### Prerequisites
@@ -65,16 +67,17 @@ docker compose run --rm pi
 
 Keep read-only folders outside writable mounts. On Linux, the container user has UID/GID `1000`.
 
-Select a project or `0` for the workspace. Authenticate with `/login`, where supported, or set an API key in `.env`. Keep `.env` and credentials private.
+Select a folder or choose `0) /` to start in `/workspace`. Authenticate with `/login`, where supported, or set an API key in `.env`. Keep `.env` and credentials private.
 
 | Command | Action |
 |---|---|
 | `docker compose run --rm pi` | Open project menu |
+| `docker compose run --build --rm pi` | Rebuild the image and open the project menu (e.g. after editing `docker/startup.sh`) |
 | `docker compose run --rm pi bash` | Open a shell |
 | `docker compose run --rm pi pi --version` | Show Pi version |
 | `docker compose run --rm --workdir /workspace/projects/MyProject pi` | Start in a project |
 
-In the menu, `m` updates model catalogs, `e` updates installed Pi packages, and `q` quits. Explicit commands, custom working directories and non-interactive input skip the menu.
+In the menu, `a` updates model catalogs, `b` updates installed Pi packages, and `c` quits. Explicit commands, custom working directories and non-interactive input skip the menu.
 
 ## Included components
 

@@ -1,4 +1,5 @@
 {
+   "defaultThinkingLevel": "high",
   "extensions": [
     "-builtin:mcp"
   ]

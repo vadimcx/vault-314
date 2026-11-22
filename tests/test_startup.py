@@ -46,9 +46,14 @@ class StartupTests(unittest.TestCase):
             'exit "${PI_TEST_EXIT_CODE:-0}"\n'
         )
         pi.chmod(0o755)
+        clear = bin_dir / "clear"
+        clear.write_text('#!/bin/sh\nprintf "CLEAR_ARG=%s\\n" "$1"\n')
+        clear.chmod(0o755)
         self.env = {
             **os.environ,
             "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
+            "TERM": "xterm-256color",
+            "NO_COLOR": "",
             "PI_WORKSPACE_DIR": str(self.workspace),
             "PI_TEST_EXIT_CODE": "0",
             "PI_TEST_UPDATE_EXIT_CODE": "0",
@@ -99,21 +104,59 @@ class StartupTests(unittest.TestCase):
                 process.kill()
             process.wait()
 
+    def test_clears_once_before_the_first_menu(self):
+        status, output = self.launch(choices="a\nc\n")
+        self.assertEqual(status, 0)
+        self.assertEqual(output.splitlines()[0], "CLEAR_ARG=-x")
+        self.assertEqual(output.count("CLEAR_ARG="), 1)
+        self.assertEqual(output.count(" Folders "), 2)
+
     def test_select_project_with_spaces(self):
         status, output = self.launch(choices="2\n")
         self.assertEqual(status, 0)
         self.assertIn("PI_CWD=" + str(self.projects / "My Project"), output)
-        self.assertIn("2Container4Pi", output)
-        self.assertIn("Projects", output)
-        self.assertIn("Actions", output)
-        self.assertIn("0) Start Pi in the workspace", output)
-        self.assertIn("m) Update model catalogs", output)
-        self.assertIn("e) Update extensions (installed Pi packages)", output)
-        self.assertIn("q) Cancel", output)
+        self.assertIn("╔═══╗╔═══╗", output)
+        self.assertIn(" Folders ", output)
+        self.assertRegex(output, r"(?m)^  │ +0\) / +1\) Alpha\r?\n  │ +2\) My Project\r?$")
+        self.assertNotIn("\x1b", output)
+        self.assertIn(" Actions ", output)
+        self.assertIn("a) Update model catalogs", output)
+        self.assertIn("b) Update extensions (installed Pi packages)", output)
+        self.assertIn("c) Cancel", output)
         self.assertIn("Selection:", output)
         self.assertNotIn("Alias", output)
         self.assertNotIn(".hidden", output)
         self.assertNotIn("not-a-directory", output)
+
+    def test_section_rules_match_banner_width_and_center_labels(self):
+        status, output = self.launch(choices="c\n")
+        self.assertEqual(status, 0)
+        lines = output.splitlines()
+        banner_width = max(len(line) for line in lines if line.startswith(("  ╔", "  ║", "  ╚")))
+        for label in ("Folders", "Actions"):
+            with self.subTest(label=label):
+                line = next(line for line in lines if f" {label} " in line)
+                self.assertEqual(len(line), banner_width)
+                left, right = line.lstrip().split(f" {label} ")
+                self.assertRegex(left, r"^[┌├]─+$")
+                self.assertEqual(left[1:], right)
+        self.assertEqual(lines[-2], "  ╰" + "─" * (banner_width - 3))
+        self.assertTrue(lines[-1].startswith("  Selection: "))
+
+    def test_four_folders_fill_two_rows(self):
+        last = self.projects / "Zulu"
+        last.mkdir()
+        status, output = self.launch(choices="3\n")
+        self.assertEqual(status, 0)
+        self.assertRegex(output, r"(?m)^  │ +2\) My Project +3\) Zulu\r?$")
+        self.assertIn("PI_CWD=" + str(last), output)
+
+    def test_menu_escapes_terminal_controls_in_project_names(self):
+        (self.projects / "Danger\x1b[2J").mkdir()
+        status, output = self.launch(choices="c\n")
+        self.assertEqual(status, 0)
+        self.assertIn("Danger", output)
+        self.assertNotIn("\x1b", output)
 
     def test_invalid_choice_reprompts_without_shell_evaluation(self):
         marker = self.root / "must-not-exist"
@@ -129,7 +172,7 @@ class StartupTests(unittest.TestCase):
         self.assertIn("PI_CWD=" + str(self.workspace), output)
 
     def test_cancel_does_not_start_pi(self):
-        status, output = self.launch(choices="q\n")
+        status, output = self.launch(choices="c\n")
         self.assertEqual(status, 0)
         self.assertNotIn("PI_CWD=", output)
 
@@ -156,6 +199,7 @@ class StartupTests(unittest.TestCase):
         status, output = self.launch()
         self.assertEqual(status, 0)
         self.assertNotIn("Selection:", output)
+        self.assertNotIn("CLEAR_ARG=", output)
         self.assertIn("PI_CWD=" + str(self.workspace), output)
 
     def test_empty_projects_still_offers_menu_and_workspace(self):
@@ -163,48 +207,49 @@ class StartupTests(unittest.TestCase):
         status, output = self.launch(choices="0\n")
         self.assertEqual(status, 0)
         self.assertIn("Selection:", output)
+        self.assertIn("0) /", output)
         self.assertIn("No project directories found", output)
-        self.assertIn("m) Update model catalogs", output)
-        self.assertIn("e) Update extensions", output)
+        self.assertIn("a) Update model catalogs", output)
+        self.assertIn("b) Update extensions", output)
         self.assertIn("PI_CWD=" + str(self.workspace), output)
 
     def test_model_update_returns_to_menu_before_starting_project(self):
-        status, output = self.launch(choices="m\n2\n")
+        status, output = self.launch(choices="a\n2\n")
         self.assertEqual(status, 0)
         self.assertIn("UPDATE_ARG=--models", output)
         self.assertNotIn("UPDATE_ARG=--extensions", output)
         self.assertIn("Model catalogs update completed.", output)
-        self.assertEqual(output.count("2Container4Pi"), 2)
+        self.assertEqual(output.count(" Folders "), 2)
         self.assertIn("PI_CWD=" + str(self.projects / "My Project"), output)
         self.assertIn("UPDATE_CWD=" + str(self.workspace), output)
 
     def test_extension_update_returns_to_menu_without_starting_pi(self):
-        status, output = self.launch(choices="e\nq\n")
+        status, output = self.launch(choices="b\nc\n")
         self.assertEqual(status, 0)
         self.assertIn("UPDATE_ARG=--extensions", output)
         self.assertNotIn("UPDATE_ARG=--models", output)
         self.assertIn("Extensions update completed.", output)
-        self.assertEqual(output.count("2Container4Pi"), 2)
+        self.assertEqual(output.count(" Folders "), 2)
         self.assertNotIn("PI_CWD=", output)
 
     def test_repeated_updates_without_projects(self):
         shutil.rmtree(self.projects)
-        status, output = self.launch(choices="99\nm\ne\nM\nE\nq\n")
+        status, output = self.launch(choices="99\na\nb\nA\nB\nC\n")
         self.assertEqual(status, 0)
         self.assertEqual(output.count("UPDATE_ARG=--models"), 2)
         self.assertEqual(output.count("UPDATE_ARG=--extensions"), 2)
-        self.assertEqual(output.count("2Container4Pi"), 6)
+        self.assertEqual(output.count(" Folders "), 6)
         self.assertNotIn("PI_CWD=", output)
 
     def test_failed_updates_return_to_menu(self):
         self.env["PI_TEST_UPDATE_EXIT_CODE"] = "7"
-        for choice, label in (("m", "Model catalogs"), ("e", "Extensions")):
+        for choice, label in (("a", "Model catalogs"), ("b", "Extensions")):
             with self.subTest(choice=choice):
                 status, output = self.launch(choices=choice + "\n1\n")
                 self.assertEqual(status, 0)
                 self.assertIn(label + " update failed (exit 7).", output)
                 self.assertNotIn("update completed.", output)
-                self.assertEqual(output.count("2Container4Pi"), 2)
+                self.assertEqual(output.count(" Folders "), 2)
                 self.assertIn("PI_CWD=" + str(self.projects / "Alpha"), output)
 
     def test_pi_exit_status_is_preserved(self):
