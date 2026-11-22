@@ -103,7 +103,7 @@ class StartupTests(unittest.TestCase):
         status, output = self.launch(choices="2\n")
         self.assertEqual(status, 0)
         self.assertIn("PI_CWD=" + str(self.projects / "My Project"), output)
-        self.assertIn("pi-d1dd1", output)
+        self.assertIn("2Container4Pi", output)
         self.assertIn("Projects", output)
         self.assertIn("Actions", output)
         self.assertIn("0) Start Pi in the workspace", output)
@@ -174,7 +174,7 @@ class StartupTests(unittest.TestCase):
         self.assertIn("UPDATE_ARG=--models", output)
         self.assertNotIn("UPDATE_ARG=--extensions", output)
         self.assertIn("Model catalogs update completed.", output)
-        self.assertEqual(output.count("pi-d1dd1"), 2)
+        self.assertEqual(output.count("2Container4Pi"), 2)
         self.assertIn("PI_CWD=" + str(self.projects / "My Project"), output)
         self.assertIn("UPDATE_CWD=" + str(self.workspace), output)
 
@@ -184,7 +184,7 @@ class StartupTests(unittest.TestCase):
         self.assertIn("UPDATE_ARG=--extensions", output)
         self.assertNotIn("UPDATE_ARG=--models", output)
         self.assertIn("Extensions update completed.", output)
-        self.assertEqual(output.count("pi-d1dd1"), 2)
+        self.assertEqual(output.count("2Container4Pi"), 2)
         self.assertNotIn("PI_CWD=", output)
 
     def test_repeated_updates_without_projects(self):
@@ -193,7 +193,7 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(output.count("UPDATE_ARG=--models"), 2)
         self.assertEqual(output.count("UPDATE_ARG=--extensions"), 2)
-        self.assertEqual(output.count("pi-d1dd1"), 6)
+        self.assertEqual(output.count("2Container4Pi"), 6)
         self.assertNotIn("PI_CWD=", output)
 
     def test_failed_updates_return_to_menu(self):
@@ -204,7 +204,7 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(status, 0)
                 self.assertIn(label + " update failed (exit 7).", output)
                 self.assertNotIn("update completed.", output)
-                self.assertEqual(output.count("pi-d1dd1"), 2)
+                self.assertEqual(output.count("2Container4Pi"), 2)
                 self.assertIn("PI_CWD=" + str(self.projects / "Alpha"), output)
 
     def test_pi_exit_status_is_preserved(self):

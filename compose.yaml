@@ -1,7 +1,7 @@
 
 services:
   pi:
-    container_name: pi-d1dd1
+    container_name: 2container4pi
     
     # Docker selects the native architecture by default.
     # Set platform explicitly only when a different architecture is needed.

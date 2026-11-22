@@ -47,7 +47,7 @@ while true; do
 
     printf '\n'
     printf '  +------------------------------------------+\n'
-    printf '  |                 pi-d1dd1                 |\n'
+    printf '  |               2Container4Pi              |\n'
     printf '  +------------------------------------------+\n'
     printf '\n  Projects\n  --------\n'
     if [ "${#projects[@]}" -eq 0 ]; then
