@@ -1,4 +1,4 @@
-# Architecture
+# vault-314 architecture
 
 ## Purpose
 
@@ -20,7 +20,7 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 ├── docker/
 │   ├── init.sh             # Initialization entrypoint
 │   └── startup.sh          # Interactive launcher
-├── documentation/
+├── doc/
 │   └── architecture.md     # This document
 └── tests/                  # Initialization and launcher unit tests
 ```
@@ -34,7 +34,7 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 | Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium and supporting tools; runs as user `pi` |
 | Compose | Builds the image and supplies selected environment variables, mounts and persistent volumes |
 | `pi-init` | Validates switches, initializes or updates enabled defaults, then executes the requested command |
-| `pi-startup` | Offers a project and maintenance menu when running interactively in the workspace |
+| `pi-startup` | Lists direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
 | Pi packages | Provide additional extensions, skills and other features declared in `packages.txt` |
 | Playwright MCP | Runs headless Chromium inside the container; its browser profile is persistent |
 
@@ -53,7 +53,7 @@ An incomplete **first** initialization is marked for retry. Initialization is no
 |---|---|---|
 | `/home/pi/.pi/agent` | `pi-agent-data` volume | Persistent settings, credentials, sessions, packages, extensions and skills |
 | `/home/pi/tools` | `pi-tools` volume | Persistent tools, dependencies and browser profile |
-| `/workspace/projects` | `HOST_PROJECTS` bind mount | Host files: read, write and delete |
+| `/workdir` | `HOST_WORKDIR` bind mount | Host files: read, write and delete |
 | `/workspace/exchange` | `HOST_EXCHANGE` bind mount | Host files: read, write and delete |
 | `/workspace/readonly` | `HOST_READONLY` bind mount | Host files: read-only |
 | `/opt/pi-defaults` | Image | Bundled sources used during initialization |

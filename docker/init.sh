@@ -57,8 +57,6 @@ fi
 
 # Persistent directories
 mkdir -p \
-    "$AGENT_DIR/extensions" \
-    "$AGENT_DIR/skills" \
     "$TOOLS_DIR/bin" \
     "$TOOLS_DIR/browser" \
     "$TOOLS_DIR/python"
@@ -170,21 +168,23 @@ if (sourceStat?.isSymbolicLink()) {
 JS
 }
 
-# Custom extensions
-if [ "$INSTALL_CUSTOM_EXTENSIONS" = true ]; then
-    log "Installing custom extensions (overwriting matching files)..."
-    sync_defaults "$DEFAULTS_DIR/custom-extensions" "$AGENT_DIR/extensions"
-else
-    log "Skipping custom extension installation and overwrites."
-fi
+install_custom_dir() {
+    target="$AGENT_DIR/${1}s"
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
+        log "Keeping existing symlink or non-directory: $target"
+        return
+    fi
+    mkdir -p "$target"
+    if [ "$2" = true ]; then
+        log "Installing custom ${1}s (overwriting matching files)..."
+        sync_defaults "$DEFAULTS_DIR/custom-${1}s" "$target"
+    else
+        log "Skipping custom $1 installation and overwrites."
+    fi
+}
 
-# Custom skills
-if [ "$INSTALL_CUSTOM_SKILLS" = true ]; then
-    log "Installing custom skills (overwriting matching files)..."
-    sync_defaults "$DEFAULTS_DIR/custom-skills" "$AGENT_DIR/skills"
-else
-    log "Skipping custom skill installation and overwrites."
-fi
+install_custom_dir extension "$INSTALL_CUSTOM_EXTENSIONS"
+install_custom_dir skill "$INSTALL_CUSTOM_SKILLS"
 
 # Default files
 install_default_file() {

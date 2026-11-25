@@ -3,10 +3,8 @@
 # ==========================================
 ARG UBUNTU_VERSION
 ARG NODE_VERSION=26-bookworm-slim
-ARG UV_VERSION=0.13.9
 
 FROM node:${NODE_VERSION} AS node-runtime
-FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-runtime
 FROM ubuntu:${UBUNTU_VERSION}
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -38,11 +36,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # ==========================================
 COPY --from=node-runtime /usr/local/ /usr/local/
 
-# ==========================================
-# uv and uvx from the official versioned image
-# ==========================================
-COPY --from=uv-runtime /uv /uvx /usr/local/bin/
-
 # Fail the build if a required CLI is unavailable.
 RUN git --version \
     && rg --version \
@@ -51,8 +44,6 @@ RUN git --version \
     && curl --version \
     && gh --version \
     && python3 --version \
-    && uv --version \
-    && uvx --version \
     && node --version \
     && npm --version
 
@@ -130,10 +121,10 @@ RUN set -eu; \
        /home/pi/tools/browser \
        /home/pi/tools/python \
        /home/pi/.cache \
-       /workspace \
+       /workdir \
     && chown -R pi:pi \
        /home/pi \
-       /workspace
+       /workdir
 
 # Default files remain under /opt/pi-defaults/config until pi-init installs
 # them according to their per-file switches, including on fresh volumes.
@@ -144,12 +135,9 @@ RUN set -eu; \
 ENV HOME=/home/pi \
     NPM_CONFIG_PREFIX=/home/pi/tools \
     GH_CONFIG_DIR=/home/pi/.pi/agent/gh \
-    UV_TOOL_DIR=/home/pi/tools/python/uv-tools \
-    UV_TOOL_BIN_DIR=/home/pi/tools/bin \
-    UV_PYTHON_INSTALL_DIR=/home/pi/tools/python/uv-python \
     PATH="/home/pi/tools/bin:${PATH}"
 
-WORKDIR /workspace
+WORKDIR /workdir
 
 # ==========================================
 # Initialization and separate interactive launcher

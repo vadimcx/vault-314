@@ -2,18 +2,17 @@
 set -euo pipefail
 
 # Interactive launcher only. Initialization belongs to pi-init.
-# An alternate workspace root is useful when invoking this script outside Docker.
-workspace="${PI_WORKSPACE_DIR:-/workspace}"
-projects_dir="$workspace/projects"
+# An alternate workdir is useful when invoking this script outside Docker.
+workdir="${PI_WORKDIR:-/workdir}"
 
 if [ "$#" -eq 0 ]; then
     set -- pi
 fi
 
 # Explicit commands, piped input and an already chosen working directory must
-# retain their normal behavior without an interactive project prompt.
+# retain their normal behavior without an interactive folder prompt.
 if [ "$#" -ne 1 ] || [ "$1" != pi ] || \
-   [ ! -t 0 ] || [ ! -t 1 ] || [ "$PWD" != "$workspace" ]; then
+   [ ! -t 0 ] || [ ! -t 1 ] || [ "$PWD" != "$workdir" ]; then
     exec "$@"
 fi
 
@@ -22,10 +21,69 @@ if [[ ${TERM:-dumb} != dumb ]]; then
     clear -x 2>/dev/null || true
 fi
 
-section_rule='─────────────────────'
+section_rule='──────────────────────'
 
-menu_item() {
-    printf '  │ %3s) %s\n' "$1" "$2"
+menu_cell() {
+    local width=$1 text=$2
+    if (( ${#text} > width )); then
+        text=${text:0:width-3}...
+    fi
+    printf '%-*s' "$width" "$text"
+}
+
+menu_row() {
+    printf '  │ '
+    if (( $# == 2 )); then
+        menu_cell 24 "$1"
+        printf '   '
+        menu_cell 25 "$2"
+    else
+        menu_cell 52 "$1"
+    fi
+    printf ' │\n'
+}
+
+folder_label() {
+    # Use printable single-column characters for names in the frame.
+    local LC_ALL=C name=$1
+    if [[ "$name" != / && "$name" == *[![:alnum:]_.\ -]* ]]; then
+        printf '%q' "$name"
+    else
+        printf '%s' "$name"
+    fi
+}
+
+read_choice() {
+    local tty_mode key status=1 LC_ALL=C
+    tty_mode=$(stty -g) || return 1
+    trap 'stty "$tty_mode"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    # Echo printable keys ourselves so Enter sends no newline to the terminal.
+    stty -icanon -echo min 1 time 0 || exit 1
+    choice=
+    printf '  Selection: '
+    while IFS= read -r -N 1 key; do
+        case "$key" in
+            $'\n'|$'\r') status=0; break ;;
+            $'\004') if [[ -z $choice ]]; then break; fi ;;
+            $'\b'|$'\177')
+                if [[ -n $choice ]]; then
+                    choice=${choice%?}
+                    printf '\b \b'
+                fi ;;
+            [[:print:]]) choice+=$key; printf '%s' "$key" ;;
+        esac
+    done
+    stty "$tty_mode" || exit 1
+    trap - EXIT HUP INT TERM
+    return "$status"
+}
+
+launch_pi() {
+    printf ' Starting vault-314 ...\n'
+    exec "$@"
 }
 
 run_update() {
@@ -34,9 +92,9 @@ run_update() {
     shift
 
     printf '\n[pi-startup] Updating %s...\n' "$label"
-    # Do not exec: return to the launcher after success or failure.
-    # The explicit target prevents accidentally updating Pi itself.
-    if pi update "$@"; then
+    # Do not exec: return to the menu after success or failure.
+    # Use an explicit target outside the project to keep updates global.
+    if (cd -- "${HOME:-/home/pi}" && pi update "$@"); then
         printf '[pi-startup] %s update completed.\n' "$label"
     else
         status=$?
@@ -47,69 +105,66 @@ run_update() {
 
 while true; do
     # Rescan on each visit so changes made during maintenance are visible.
-    projects=("$workspace")
-    for directory in "$projects_dir/"*; do
-        # Only direct, accessible, non-hidden project directories; no symlinks.
+    folders=("$workdir")
+    for directory in "$workdir/"*; do
+        # Only direct, accessible, non-hidden directories; no symlinks.
         [ -d "$directory" ] || continue
         [ ! -L "$directory" ] || continue
         [ -r "$directory" ] && [ -x "$directory" ] || continue
-        projects+=("$directory")
+        folders+=("$directory")
     done
 
     printf '%s\n' '' \
-        '  ╔═══╗╔═══╗         ╔╗                   ╔╗ ╔╗╔═══╗' \
-        '  ║╔═╗║║╔═╗║        ╔╝╚╗                  ║║ ║║║╔═╗║' \
-        '  ╚╝╔╝║║║ ╚╝╔══╗╔═╗ ╚╗╔╝╔══╗ ╔╗╔═╗ ╔══╗╔═╗║╚═╝║║╚═╝║╔╗' \
-        '  ╔═╝╔╝║║ ╔╗║╔╗║║╔╗╗ ║║ ╚ ╗║ ╠╣║╔╗╗║╔╗║║╔╝╚══╗║║╔══╝╠╣' \
-        '  ║║╚═╗║╚═╝║║╚╝║║║║║ ║╚╗║╚╝╚╗║║║║║║║║═╣║║    ║║║║   ║║' \
-        '  ╚═══╝╚═══╝╚══╝╚╝╚╝ ╚═╝╚═══╝╚╝╚╝╚╝╚══╝╚╝    ╚╝╚╝   ╚╝' \
+        '__     __  _    _   _  _    _____        _____   _  _  _' \
+        '\ \   / / / \  | | | || |  |_   _|      |___ /  / || || |' \
+        ' \ \ / / / _ \ | | | || |    | |  ____   |_ \  |  || || |_' \
+        '  \ V / / ___ \| |_| || |___ | | |_____| ___) | | ||__   _|' \
+        '   \_/ /_/   \_\\___/ |_____||_|        |____/  |_|   |_|' \
         '' \
-        "  ┌${section_rule} Folders ${section_rule}"
-    for index in "${!projects[@]}"; do
+        "  ┌${section_rule}── Dirs ──${section_rule}┐"
+    for index in "${!folders[@]}"; do
         name=/
         if (( index > 0 )); then
-            name=${projects[$index]##*/}
-            # Show common names as-is; escape anything that could contain terminal controls.
-            if [[ "$name" == *[![:alnum:]_.\ -]* ]]; then
-                printf -v name '%q' "$name"
-            fi
+            name=$(folder_label "${folders[$index]##*/}")
         fi
+        printf -v item '%3s) %s' "$index" "$name"
         if (( index % 2 == 1 )); then
-            # shortcut: long rows may wrap; fit names to terminal width if needed.
-            printf '  │ %3s) %-24s    %3s) %s\n' "$((index - 1))" "$left" "$index" "$name"
-        elif (( index + 1 < ${#projects[@]} )); then
-            left=$name
+            menu_row "$left" "$item"
+        elif (( index + 1 < ${#folders[@]} )); then
+            left=$item
         else
-            menu_item "$index" "$name"
+            menu_row "$item"
         fi
     done
-    if (( ${#projects[@]} == 1 )); then
-        printf '  │      No project directories found.\n'
+    if (( ${#folders[@]} == 1 )); then
+        menu_row '     No work folders found.'
     fi
-    printf '%s\n' "  ├${section_rule} Actions ${section_rule}"
-    menu_item a 'Update model catalogs'
-    menu_item b 'Update extensions (installed Pi packages)'
-    menu_item c 'Cancel'
-    printf '  ╰%s─────────%s\n  Selection: ' "$section_rule" "$section_rule"
-    if ! IFS= read -r choice; then
+    printf '%s\n' "  ├${section_rule}─ Actions ${section_rule}┤"
+    menu_row '  r) Resume a session'
+    menu_row '  m) Update model catalogs'
+    menu_row '  e) Update extensions (installed Pi packages)'
+    menu_row '  c) Cancel'
+    printf '  ╰%s──────────%s╯\n' "$section_rule" "$section_rule"
+    if ! read_choice; then
         printf '\n[pi-startup] Selection cancelled.\n' >&2
         exit 130
     fi
 
     case "$choice" in
-        0) exec "$@" ;;
-        a|A) run_update 'Model catalogs' --models; continue ;;
-        b|B) run_update 'Extensions' --extensions; continue ;;
-        c|C) exit 0 ;;
+        0) launch_pi "$@" ;;
+        r|R) launch_pi "$@" --resume ;;
+        m|M) run_update 'Model catalogs' --models; continue ;;
+        e|E) run_update 'Extensions' --extensions; continue ;;
+        c|C) printf '\n'; exit 0 ;;
     esac
 
     # Compare strings instead of evaluating user input as shell arithmetic.
-    for index in "${!projects[@]}"; do
+    for index in "${!folders[@]}"; do
         if [ "$choice" = "$index" ]; then
-            cd -- "${projects[$index]}"
-            exec "$@"
+            cd -- "${folders[$index]}"
+            launch_pi "$@"
         fi
     done
 
-    printf 'Please enter one of the listed numbers, a, b, or c.\n'
+    printf '\nPlease enter one of the listed numbers or letters.\n'
 done

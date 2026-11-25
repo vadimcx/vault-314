@@ -1,8 +1,8 @@
-# 2Container4Pi
+# vault-314
 
 Dockerized Pi with persistent storage, selectable host folders, web search, a headless browser preconfigured via Playwright MCP inside the container, questions with selectable answers and subagents.
 
-![2Container4Pi demo](documentation/img/2container4Pi_dem.gif)
+![vault-314 terminal demo](doc/img/terminal.gif)
 
 ## Start
 
@@ -17,11 +17,11 @@ Dockerized Pi with persistent storage, selectable host folders, web search, a he
 Clone this repository and enter its folder:
 
 ```bash
-git clone https://github.com/vadimcx/2container4pi.git
-cd 2container4pi
+git clone https://github.com/vadimcx/vault-314.git
+cd vault-314
 ```
 
-If you already cloned it, enter the existing `2container4pi` folder instead. Create `.env` there if it does not exist:
+If you already cloned it, enter your existing checkout instead. Create `.env` there if it does not exist:
 
 ```bash
 cp -n .env.example .env
@@ -31,7 +31,7 @@ Edit these values in `.env` to point to existing absolute host folders:
 
 | Variable | Container path | Access |
 |---|---|---|
-| `HOST_PROJECTS` | `/workspace/projects` | Read, write, delete |
+| `HOST_WORKDIR` | `/workdir` | Read, write, delete |
 | `HOST_EXCHANGE` | `/workspace/exchange` | Read, write, delete |
 | `HOST_READONLY` | `/workspace/readonly` | Read-only |
 
@@ -48,12 +48,12 @@ Suppose your host has these existing folders:
 Set the parent projects folder and the other paths in `.env`:
 
 ```dotenv
-HOST_PROJECTS=/home/alex/projects
+HOST_WORKDIR=/home/alex/projects
 HOST_EXCHANGE=/home/alex/exchange
 HOST_READONLY=/home/alex/reference
 ```
 
-Inside the container, `/home/alex/projects/MyProject` is available as `/workspace/projects/MyProject`. Select `MyProject` in the startup menu to work on it. Changes there affect the host files. Replace the example paths with your own.
+Inside the container, `/home/alex/projects/MyProject` is available as `/workdir/MyProject`. Select `MyProject` in the startup menu to work on it. Changes there affect the host files. Replace the example paths with your own.
 
 ### Launch
 
@@ -67,7 +67,7 @@ docker compose run --rm pi
 
 Keep read-only folders outside writable mounts. On Linux, the container user has UID/GID `1000`.
 
-Select a folder or choose `0) /` to start in `/workspace`. Authenticate with `/login`, where supported, or set an API key in `.env`. Keep `.env` and credentials private.
+Select a folder or choose `0) /` to start directly in `/workdir`. Authenticate with `/login`, where supported, or set an API key in `.env`. Keep `.env` and credentials private.
 
 | Command | Action |
 |---|---|
@@ -75,9 +75,9 @@ Select a folder or choose `0) /` to start in `/workspace`. Authenticate with `/l
 | `docker compose run --build --rm pi` | Rebuild the image and open the project menu (e.g. after editing `docker/startup.sh`) |
 | `docker compose run --rm pi bash` | Open a shell |
 | `docker compose run --rm pi pi --version` | Show Pi version |
-| `docker compose run --rm --workdir /workspace/projects/MyProject pi` | Start in a project |
+| `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
 
-In the menu, `a` updates model catalogs, `b` updates installed Pi packages, and `c` quits. Explicit commands, custom working directories and non-interactive input skip the menu.
+In the menu, `r` opens the session picker (Tab: all folders), `m` updates model catalogs, `e` updates installed Pi packages, and `c` quits. Updates run from the container user's home and return to the menu. Explicit commands, custom working directories and non-interactive input skip the menu.
 
 ## Included components
 
@@ -112,7 +112,7 @@ Also included:
   ```
 
   Alternatively, set `PI_FORCE_INIT=true` in `.env`; reset it to `false` afterward to avoid initialization on every start.
-- All switches default to `true`. Set a switch to `false` to skip its installation and overwrites, even on a fresh volume. This does not remove or disable existing content.
+- All installation switches default to `true`. Set one to `false` to skip that step.
 
 | Switch | When `true` during initialization |
 |---|---|
@@ -126,7 +126,7 @@ Also included:
 
 - Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
 - Removed source files stay in the volume; missing copies return on the next enabled initialization.
-- Package installation may modify `settings.json` even when its copy switch is off. Failed package installations warn and continue; rerun initialization to retry.
+- Copying `settings.json` replaces package registrations. Package installs can also edit it. Failed package installations warn and continue; rerun initialization to retry.
 - **Never use `docker compose down -v` for upgrades:** it deletes the persistent volumes. A Node.js major upgrade may require reinstalling persistent native dependencies.
 
 ## Persistence and access
@@ -144,4 +144,4 @@ Also included:
 
 ## Documentation
 
-For architecture, initialization and data boundaries, see [architecture.md](documentation/architecture.md).
+For architecture, initialization and data boundaries, see [architecture.md](doc/architecture.md).

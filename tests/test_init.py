@@ -406,6 +406,25 @@ class InitTests(unittest.TestCase):
         self.assertNotIn("COMMAND_EXECUTED", result.stdout)
         self.assertFalse(list(self.agent.rglob(".pi-copy-*.tmp")))
 
+    def test_restored_top_level_conflicts_do_not_block_initialization(self):
+        self.agent.mkdir(parents=True)
+        extensions = self.agent / "extensions"
+        extensions.write_text("keep\n")
+        external = self.root / "external"
+        external.mkdir()
+        skills = self.agent / "skills"
+        skills.symlink_to(external, target_is_directory=True)
+        for enabled in ("true", "false"):
+            with self.subTest(enabled=enabled):
+                self.env["PI_INSTALL_CUSTOM_EXTENSIONS"] = enabled
+                self.env["PI_INSTALL_CUSTOM_SKILLS"] = enabled
+                result = self.run_init()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("COMMAND_EXECUTED", result.stdout)
+                self.assertEqual(extensions.read_text(), "keep\n")
+                self.assertEqual(skills.readlink(), external)
+                self.assertEqual(list(external.iterdir()), [])
+
     def test_all_install_switches_can_be_disabled_on_fresh_start(self):
         for flag in ("PI_INSTALL_DEFAULT_PACKAGES", "PI_INSTALL_CUSTOM_EXTENSIONS",
                      "PI_INSTALL_CUSTOM_SKILLS", *DEFAULT_FILE_SWITCHES.values()):

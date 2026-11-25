@@ -1,8 +1,9 @@
+name: vault-314
 
 services:
   pi:
-    container_name: 2container4pi
-    
+    container_name: vault-314
+
     # Docker selects the native architecture by default.
     # Set platform explicitly only when a different architecture is needed.
 
@@ -14,11 +15,10 @@ services:
       args:
         UBUNTU_VERSION: ${UBUNTU_VERSION:?Missing UBUNTU_VERSION}
         NODE_VERSION: ${NODE_VERSION:-26-bookworm-slim}
-        UV_VERSION: ${UV_VERSION:-0.13.9}
         PI_VERSION: ${PI_VERSION:?Missing PI_VERSION}
         PLAYWRIGHT_MCP_VERSION: ${PLAYWRIGHT_MCP_VERSION:?Missing PLAYWRIGHT_MCP_VERSION}
 
-    image: pi-agent:local
+    image: vault-314:local
 
     # ==========================================
     # Runtime
@@ -62,8 +62,8 @@ services:
 
       # Host projects - read/write/delete
       - type: bind
-        source: ${HOST_PROJECTS:?Set HOST_PROJECTS in .env}
-        target: /workspace/projects
+        source: ${HOST_WORKDIR:?Set HOST_WORKDIR in .env}
+        target: /workdir
         read_only: false
         bind:
           create_host_path: false
