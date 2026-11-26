@@ -76,7 +76,16 @@ Select a folder or choose `0) /` to start directly in `/workdir`. Authenticate w
 | `docker compose run --rm pi pi --version` | Show Pi version |
 | `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
 
-In the menu, `r` opens the session picker (Tab: all folders), `m` updates model catalogs, `e` updates installed Pi packages, and `c` quits. Updates run from the container user's home and return to the menu. Explicit commands, custom working directories and non-interactive input skip the menu.
+| Menu key | Action |
+|---|---|
+| `r` | Open session picker (`Tab`: all folders) |
+| `m` | Update model catalogs |
+| `e` | Update installed Pi packages |
+| `c` | Quit |
+
+Updates run from `~` and return to the menu. Explicit commands, custom working directories, and non-interactive starts skip the menu.
+
+An image rebuild does not reapply bundled defaults to an existing volume. To apply bundled updates, run once with `PI_FORCE_INIT=true` and use the `PI_INSTALL_*` switches in your `.env` to choose which steps run (see [`.env.example`](.env.example)). Enabled config copies replace whole files, including package registrations in `settings.json`; installing default packages can also edit that file separately.
 
 For update instructions and details on persistent storage and access, see the [documentation](doc/documentation.md).
 
