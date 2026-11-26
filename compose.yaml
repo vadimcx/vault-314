@@ -71,7 +71,7 @@ services:
       # Shared exchange folder - read/write, including deletion
       - type: bind
         source: ${HOST_EXCHANGE:?Set HOST_EXCHANGE in .env}
-        target: /workspace/exchange
+        target: /exchange
         read_only: false
         bind:
           create_host_path: false
@@ -79,7 +79,7 @@ services:
       # Reference files - read-only
       - type: bind
         source: ${HOST_READONLY:?Set HOST_READONLY in .env}
-        target: /workspace/readonly
+        target: /readonly
         read_only: true
         bind:
           create_host_path: false

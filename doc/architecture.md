@@ -4,29 +4,6 @@
 
 Run the Pi coding agent in a portable, non-root Docker container with persistent configuration and explicitly selected host folders. The image supplies tools and defaults; Docker volumes retain user state across container rebuilds.
 
-## Repository structure
-
-```text
-.
-├── Dockerfile              # Image, runtime tools and bundled sources
-├── compose.yaml            # Build arguments, environment, mounts and volumes
-├── .env.example            # Version, path, switch and credential template
-├── AGENTS.md               # Repository maintenance instructions
-├── README.md               # Setup and operational instructions
-├── packages.txt            # Default external Pi packages
-├── custom-extensions/      # Bundled Pi extensions
-├── custom-skills/          # Bundled Pi skills
-├── defaults/               # Global instructions and Pi configuration templates
-├── docker/
-│   ├── init.sh             # Initialization entrypoint
-│   └── startup.sh          # Interactive launcher
-├── doc/
-│   └── architecture.md     # This document
-└── tests/                  # Initialization and launcher unit tests
-```
-
-`.env` is local configuration, not a bundled source. The root `AGENTS.md` applies to repository work; `defaults/AGENTS.md` is installed as Pi's global instructions inside the container.
-
 ## Runtime components
 
 | Component | Responsibility |
@@ -54,8 +31,8 @@ An incomplete **first** initialization is marked for retry. Initialization is no
 | `/home/pi/.pi/agent` | `pi-agent-data` volume | Persistent settings, credentials, sessions, packages, extensions and skills |
 | `/home/pi/tools` | `pi-tools` volume | Persistent tools, dependencies and browser profile |
 | `/workdir` | `HOST_WORKDIR` bind mount | Host files: read, write and delete |
-| `/workspace/exchange` | `HOST_EXCHANGE` bind mount | Host files: read, write and delete |
-| `/workspace/readonly` | `HOST_READONLY` bind mount | Host files: read-only |
+| `/exchange` | `HOST_EXCHANGE` bind mount | Host files: read, write and delete |
+| `/readonly` | `HOST_READONLY` bind mount | Host files: read-only |
 | `/opt/pi-defaults` | Image | Bundled sources used during initialization |
 
 - Containers are disposable; the named volumes are not. Their fixed names are shared across checkouts on the same Docker daemon.
@@ -70,7 +47,7 @@ An incomplete **first** initialization is marked for retry. Initialization is no
 - Only the four files in `defaults/` are managed as global configuration templates. Package installation can also modify `settings.json`.
 - Removing a bundled source does not delete its persistent copy. A missing copy is restored on the next enabled initialization.
 - Use Compose mounts to define host access and let Docker select the native architecture. Keep Node version defaults aligned across `.env`, Compose and the Dockerfile.
-- Keep secrets out of source control, images and routine output. See `README.md` and `.env.example` for operational switches and update instructions.
+- Keep secrets out of source control, images and routine output. See [How to update](documentation.md#how-to-update) and [`.env.example`](../.env.example) for operational switches and update instructions.
 
 ## Verification
 

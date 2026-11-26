@@ -4,12 +4,11 @@ Dockerized Pi with persistent storage, selectable host folders, web search, a he
 
 ![vault-314 terminal demo](doc/img/terminal.gif)
 
-## Start
+## 
 
 ### Prerequisites
 
-- Docker
-- Docker Compose
+- Docker & Docker Compose
 - WSL on Windows *(or use equivalent PowerShell commands)*
 
 ### Setup
@@ -32,8 +31,8 @@ Edit these values in `.env` to point to existing absolute host folders:
 | Variable | Container path | Access |
 |---|---|---|
 | `HOST_WORKDIR` | `/workdir` | Read, write, delete |
-| `HOST_EXCHANGE` | `/workspace/exchange` | Read, write, delete |
-| `HOST_READONLY` | `/workspace/readonly` | Read-only |
+| `HOST_EXCHANGE` | `/exchange` | Read, write, delete |
+| `HOST_READONLY` | `/readonly` | Read-only |
 
 ### Workspace example
 
@@ -79,6 +78,32 @@ Select a folder or choose `0) /` to start directly in `/workdir`. Authenticate w
 
 In the menu, `r` opens the session picker (Tab: all folders), `m` updates model catalogs, `e` updates installed Pi packages, and `c` quits. Updates run from the container user's home and return to the menu. Explicit commands, custom working directories and non-interactive input skip the menu.
 
+For update instructions and details on persistent storage and access, see the [documentation](doc/documentation.md).
+
+## Repository structure
+
+```text
+.
+├── Dockerfile              # Image, runtime tools and bundled sources
+├── compose.yaml            # Build arguments, environment, mounts and volumes
+├── .env.example            # Version, path, switch and credential template
+├── AGENTS.md               # Repository maintenance instructions
+├── README.md               # Setup and quick start
+├── packages.txt            # Default external Pi packages
+├── custom-extensions/      # Bundled Pi extensions
+├── custom-skills/          # Bundled Pi skills
+├── defaults/               # Global instructions and Pi configuration templates
+├── docker/
+│   ├── init.sh             # Initialization entrypoint
+│   └── startup.sh          # Interactive launcher
+├── doc/
+│   ├── architecture.md     # Runtime and design details
+│   └── documentation.md    # Updates, persistence and access
+└── tests/                  # Initialization and launcher unit tests
+```
+
+`.env` is local configuration, not a bundled source. The root `AGENTS.md` applies to repository work; `defaults/AGENTS.md` is installed as Pi's global instructions inside the container.
+
 ## Included components
 
 The packages in [`packages.txt`](packages.txt) are installed by default:
@@ -95,53 +120,7 @@ Also included:
 - [`ponytail`](custom-skills/ponytail/SKILL.md) and [`ponytail-review`](custom-skills/ponytail-review/SKILL.md) skills, providing the agent with development and review workflows.
 - [`defaults/AGENTS.md`](defaults/AGENTS.md), providing the agent with global instructions.
 
-## How to update
-
-- Change `PI_VERSION` in `.env` to update Pi. Rebuild after changing image versions or bundled files:
-
-  ```bash
-  docker compose build --pull
-  docker compose run --rm pi
-  ```
-
-  Add `--no-cache` to refresh OS packages and floating versions.
-- Normal starts initialize only an empty agent volume. To apply bundled updates to an existing volume, set the switches below in `.env`, then run:
-
-  ```bash
-  docker compose run --rm -e PI_FORCE_INIT=true pi
-  ```
-
-  Alternatively, set `PI_FORCE_INIT=true` in `.env`; reset it to `false` afterward to avoid initialization on every start.
-- All installation switches default to `true`. Set one to `false` to skip that step.
-
-| Switch | When `true` during initialization |
-|---|---|
-| `PI_INSTALL_DEFAULT_PACKAGES` | Install or update every package in `packages.txt`; pinned versions stay pinned, floating versions refresh |
-| `PI_INSTALL_CUSTOM_EXTENSIONS` | Copy `custom-extensions/` into Pi's `extensions/` |
-| `PI_INSTALL_CUSTOM_SKILLS` | Copy `custom-skills/` into Pi's `skills/` |
-| `PI_INSTALL_GLOBAL_AGENTS` | Copy `defaults/AGENTS.md` to Pi's global instructions; project instructions are unaffected |
-| `PI_INSTALL_DEFAULT_MCP` | Copy `defaults/mcp.json` |
-| `PI_INSTALL_DEFAULT_MODELS` | Copy `defaults/models.json` |
-| `PI_INSTALL_DEFAULT_SETTINGS` | Copy `defaults/settings.json` before package installation |
-
-- Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
-- Removed source files stay in the volume; missing copies return on the next enabled initialization.
-- Copying `settings.json` replaces package registrations. Package installs can also edit it. Failed package installations warn and continue; rerun initialization to retry.
-- **Never use `docker compose down -v` for upgrades:** it deletes the persistent volumes. A Node.js major upgrade may require reinstalling persistent native dependencies.
-
-## Persistence and access
-
-| Volume | Container path | Contents |
-|---|---|---|
-| `pi-agent-data` | `/home/pi/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
-| `pi-tools` | `/home/pi/tools` | Tools, dependencies, browser profiles |
-
-- Pi can install tools and dependencies in the volumes for use across restarts.
-- Volume names are shared across checkouts on the same Docker daemon; do not run instances in parallel.
-- Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
-- Host MCP servers may be reachable through `host.docker.internal`; Playwright and Chromium run inside the container.
-- Root `AGENTS.md` governs this repository; `defaults/AGENTS.md` provides global Pi instructions.
-
 ## Documentation
 
-For architecture, initialization and data boundaries, see [architecture.md](doc/architecture.md).
+- [documentation.md](doc/documentation.md) — update instructions, persistence and access.
+- [architecture.md](doc/architecture.md) — architecture, initialization and data boundaries.

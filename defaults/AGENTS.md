@@ -2,7 +2,7 @@
 
 ## Environment
 - You run as a non-root user inside a Linux Docker container. Do not assume access to the host filesystem or host services.
-- Work directly in `/workdir` or one of its subfolders. Shared files are under `/workspace/exchange`; read-only references are under `/workspace/readonly`.
+- Work directly in `/workdir` or one of its subfolders. Shared files are under `/exchange`; read-only references are under `/readonly`.
 - Writes and deletions in writable mounts affect real host files. Keep changes scoped to the requested task.
 - Pi configuration persists in `/home/pi/.pi/agent`; user tools persist in `/home/pi/tools`. Changes elsewhere in the container may be lost when it is removed.
 
