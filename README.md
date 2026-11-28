@@ -2,7 +2,7 @@
 
 Dockerized Pi with persistent storage, selectable host folders, web search, a headless browser preconfigured via Playwright MCP inside the container, questions with selectable answers and subagents.
 
-![vault-314 terminal demo](doc/msc/terminal.gif)
+![vault-314 CLI demo](doc/msc/cli.gif)
 
 ## 
 
@@ -110,7 +110,9 @@ Also included:
 ├── doc/
 │   ├── architecture.md     # Runtime and design details
 │   ├── documentation.md    # Updates, persistence and access
-│   └── msc/                # Terminal demo and ASCII art
+│   └── msc/
+│       ├── asciiart.txt    # ASCII art
+│       └── cli.gif         # CLI demo
 └── tests/                  # Initialization and launcher unit tests
 ```
 
