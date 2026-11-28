@@ -1,8 +1,47 @@
 # vault-314 documentation
 
+## Workspace example
+
+Suppose your host has these existing folders:
+
+```text
+/home/alex/projects/MyProject
+/home/alex/exchange
+/home/alex/reference
+```
+
+Set the parent projects folder and the other paths in `.env`:
+
+```dotenv
+HOST_WORKDIR=/home/alex/projects
+HOST_EXCHANGE=/home/alex/exchange
+HOST_READONLY=/home/alex/reference
+```
+
+Inside the container, `/home/alex/projects/MyProject` is available as `/workdir/MyProject`. Select `MyProject` in the start menu to work on it. Changes there affect the host files. Replace the example paths with your own.
+
+To use an API key, set the variable for your provider in the same `.env` file (see [`.env.example`](../.env.example)). For example, for OpenAI:
+
+```dotenv
+OPENAI_API_KEY=your-openai-api-key
+```
+
+Replace the placeholder with your key and keep `.env` private. You can also use `/login` for OAuth inside the container.
+
+## Start menu
+
+| Menu key | Action |
+|---|---|
+| `r` | Open session picker (`Tab`: all folders) |
+| `m` | Update model catalogs |
+| `e` | Update installed Pi packages |
+| `c` | Quit |
+
+Updates run from `~` and return to the menu. Explicit commands, custom working directories, and non-interactive starts skip the menu.
+
 ## How to update
 
-- Change `PI_VERSION` in `.env` to update Pi. Rebuild after changing image versions or bundled files:
+- This checkout pins Pi to `1.7.0` in `.env.example`. To upgrade an existing checkout, set `PI_VERSION=1.7.0` in `.env`. Rebuild after changing image versions or bundled files:
 
   ```bash
   docker compose build --pull
@@ -10,27 +49,27 @@
   ```
 
   Add `--no-cache` to refresh OS packages and floating versions.
-- Normal starts initialize only an empty agent volume. To apply bundled updates to an existing volume, set the switches below in `.env`, then run:
+- Rebuilding the image does not reapply bundled defaults to an existing agent volume. To apply them, choose which steps run with the switches below in `.env`, then run:
 
   ```bash
   docker compose run --rm -e PI_FORCE_INIT=true pi
   ```
 
   Alternatively, set `PI_FORCE_INIT=true` in `.env`; reset it to `false` afterward to avoid initialization on every start.
-- All installation switches default to `true`. Set one to `false` to skip that step.
+- All `PI_*_ON_INIT` switches default to `true`. Set one to `false` to skip that step. When upgrading from an older checkout, rename the step switches in `.env` to the names below before rebuilding. Keep their values. The old names are ignored; `PI_FORCE_INIT` is unchanged.
 
 | Switch | When `true` during initialization |
 |---|---|
-| `PI_INSTALL_DEFAULT_PACKAGES` | Install or update every package in `packages.txt`; pinned versions stay pinned, floating versions refresh |
-| `PI_INSTALL_CUSTOM_EXTENSIONS` | Copy `custom-extensions/` into Pi's `extensions/` |
-| `PI_INSTALL_CUSTOM_SKILLS` | Copy `custom-skills/` into Pi's `skills/` |
-| `PI_INSTALL_GLOBAL_AGENTS` | Copy `defaults/AGENTS.md` to Pi's global instructions; project instructions are unaffected |
-| `PI_INSTALL_DEFAULT_MCP` | Copy `defaults/mcp.json` |
-| `PI_INSTALL_DEFAULT_MODELS` | Copy `defaults/models.json` |
-| `PI_INSTALL_DEFAULT_SETTINGS` | Copy `defaults/settings.json` before package installation |
+| `PI_DEFAULT_PACKAGES_ON_INIT` | Install or update every package in `packages.txt`; pinned versions stay pinned, floating versions refresh |
+| `PI_CUSTOM_EXTENSIONS_ON_INIT` | Copy `custom-extensions/` into Pi's `extensions/` |
+| `PI_CUSTOM_SKILLS_ON_INIT` | Copy `custom-skills/` into Pi's `skills/` |
+| `PI_GLOBAL_AGENTS_ON_INIT` | Copy `defaults/AGENTS.md` to Pi's global instructions; project instructions are unaffected |
+| `PI_DEFAULT_MCP_ON_INIT` | Copy `defaults/mcp.json` |
+| `PI_DEFAULT_MODELS_ON_INIT` | Copy `defaults/models.json` |
+| `PI_DEFAULT_SETTINGS_ON_INIT` | Copy `defaults/settings.json` before package installation |
 
 - Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
-- Removed source files stay in the volume; missing copies return on the next enabled initialization.
+- Removed source files stay in the volume; missing copies return on the next enabled initialization. To retire a previously bundled skill on an existing installation, rebuild the image and remove that skill's directory from `~/.pi/agent/skills/` only.
 - Copying `settings.json` replaces package registrations. Package installs can also edit it. Failed package installations warn and continue; rerun initialization to retry.
 - **Never use `docker compose down -v` for upgrades:** it deletes the persistent volumes. A Node.js major upgrade may require reinstalling persistent native dependencies.
 

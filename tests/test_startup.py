@@ -104,18 +104,25 @@ class StartupTests(unittest.TestCase):
                 process.kill()
             process.wait()
 
-    def test_clears_once_before_the_first_menu(self):
+    def test_clears_before_each_menu(self):
         status, output = self.launch(choices="m\nc\n")
         self.assertEqual(status, 0)
-        self.assertEqual(output.splitlines()[0], "CLEAR_ARG=-x")
-        self.assertEqual(output.count("CLEAR_ARG="), 1)
-        self.assertEqual(output.count(" Dirs "), 2)
+        menus = output.split("CLEAR_ARG=-x")
+        self.assertEqual(len(menus), 3, output)
+        before, first, second = menus
+        self.assertEqual(before, "")
+        self.assertEqual(first.count(" Dirs "), 1)
+        self.assertIn("Model catalogs update completed.", first)
+        self.assertEqual(second.count(" Dirs "), 1)
 
     def test_select_project_with_spaces(self):
         status, output = self.launch(choices="2\n")
         self.assertEqual(status, 0)
-        self.assertIn("Selection: 2 Starting vault-314 ...", output)
-        self.assertIn("PI_CWD=" + str(self.workdir / "My Project"), output)
+        self.assertIn(
+            "Selection: 2 Initializing vault-314 ...PI_CWD="
+            + str(self.workdir / "My Project"),
+            output,
+        )
         self.assertIn("|____/  |_|   |_|", output)
         self.assertIn(" Dirs ", output)
         self.assertRegex(output, r"(?m)^  │ +0\) / +1\) Alpha +│\r?\n  │ +2\) My Project +│\r?$")
@@ -159,7 +166,8 @@ class StartupTests(unittest.TestCase):
         marker = self.root / "must-not-exist"
         status, output = self.launch(choices=f"$(touch {marker})\n99\n1\n")
         self.assertEqual(status, 0)
-        self.assertIn("Please enter one of the listed numbers", output)
+        last_menu = output.rsplit("CLEAR_ARG=-x", 1)[-1]
+        self.assertIn("Please enter one of the listed numbers", last_menu)
         self.assertIn("PI_CWD=" + str(self.workdir / "Alpha"), output)
         self.assertFalse(marker.exists())
 

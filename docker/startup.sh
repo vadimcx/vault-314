@@ -16,11 +16,6 @@ if [ "$#" -ne 1 ] || [ "$1" != pi ] || \
     exec "$@"
 fi
 
-# Clear the visible screen once, leaving terminal scrollback intact.
-if [[ ${TERM:-dumb} != dumb ]]; then
-    clear -x 2>/dev/null || true
-fi
-
 section_rule='──────────────────────'
 
 menu_cell() {
@@ -82,7 +77,7 @@ read_choice() {
 }
 
 launch_pi() {
-    printf ' Starting vault-314 ...\n'
+    printf ' Initializing vault-314 ...'
     exec "$@"
 }
 
@@ -103,6 +98,7 @@ run_update() {
     fi
 }
 
+notice=
 while true; do
     # Rescan on each visit so changes made during maintenance are visible.
     folders=("$workdir")
@@ -113,6 +109,11 @@ while true; do
         [ -r "$directory" ] && [ -x "$directory" ] || continue
         folders+=("$directory")
     done
+
+    # Clear the visible screen before redrawing, leaving scrollback intact.
+    if [[ ${TERM:-dumb} != dumb ]]; then
+        clear -x 2>/dev/null || true
+    fi
 
     printf '%s\n' '' \
         '__     __  _    _   _  _    _____        _____   _  _  _' \
@@ -145,6 +146,10 @@ while true; do
     menu_row '  e) Update extensions (installed Pi packages)'
     menu_row '  c) Cancel'
     printf '  ╰%s──────────%s╯\n' "$section_rule" "$section_rule"
+    if [[ -n $notice ]]; then
+        printf '  %s\n' "$notice"
+        notice=
+    fi
     if ! read_choice; then
         printf '\n[pi-startup] Selection cancelled.\n' >&2
         exit 130
@@ -166,5 +171,5 @@ while true; do
         fi
     done
 
-    printf '\nPlease enter one of the listed numbers or letters.\n'
+    notice='Please enter one of the listed numbers or letters.'
 done

@@ -11,10 +11,10 @@ import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "docker" / "init.sh"
 DEFAULT_FILE_SWITCHES = {
-    "AGENTS.md": "PI_INSTALL_GLOBAL_AGENTS",
-    "mcp.json": "PI_INSTALL_DEFAULT_MCP",
-    "models.json": "PI_INSTALL_DEFAULT_MODELS",
-    "settings.json": "PI_INSTALL_DEFAULT_SETTINGS",
+    "AGENTS.md": "PI_GLOBAL_AGENTS_ON_INIT",
+    "mcp.json": "PI_DEFAULT_MCP_ON_INIT",
+    "models.json": "PI_DEFAULT_MODELS_ON_INIT",
+    "settings.json": "PI_DEFAULT_SETTINGS_ON_INIT",
 }
 
 
@@ -50,9 +50,9 @@ class InitTests(unittest.TestCase):
                     "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
                     "PI_DEFAULTS_DIR": str(self.defaults),
                     "PI_FORCE_INIT": "true",
-                    "PI_INSTALL_DEFAULT_PACKAGES": "true",
-                    "PI_INSTALL_CUSTOM_EXTENSIONS": "true",
-                    "PI_INSTALL_CUSTOM_SKILLS": "true",
+                    "PI_DEFAULT_PACKAGES_ON_INIT": "true",
+                    "PI_CUSTOM_EXTENSIONS_ON_INIT": "true",
+                    "PI_CUSTOM_SKILLS_ON_INIT": "true",
                     **{flag: "true" for flag in DEFAULT_FILE_SWITCHES.values()}}
 
     def run_init(self):
@@ -115,23 +115,33 @@ class InitTests(unittest.TestCase):
         entrypoint = self.root / "pi-init"
         shutil.copyfile(SCRIPT, entrypoint)
         entrypoint.chmod(0o755)
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         result = subprocess.run([str(entrypoint), "/bin/echo", "COMMAND_EXECUTED"],
                                 env=self.env, text=True, capture_output=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("COMMAND_EXECUTED", result.stdout)
 
-    def test_bundled_skills_use_pi_discovery_filename(self):
-        skills = SCRIPT.parents[1] / "custom-skills"
-        for name in ("ponytail", "ponytail-review"):
-            with self.subTest(skill=name):
-                self.assertIn("SKILL.md", {item.name for item in (skills / name).iterdir()})
-                self.assertTrue((skills / name / "SKILL.md").read_text().startswith("---\n"))
+    def test_empty_bundled_skills_preserve_installed_skills(self):
+        shutil.rmtree(self.defaults / "custom-skills" / "sample")
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
+        self.env["PI_FORCE_INIT"] = "false"
+        result = self.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        skills = self.agent / "skills"
+        self.assertEqual(list(skills.iterdir()), [])
+
+        installed = skills / "personal" / "SKILL.md"
+        installed.parent.mkdir()
+        installed.write_text("Personal skill\n")
+        self.env["PI_FORCE_INIT"] = "true"
+        result = self.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(installed.read_text(), "Personal skill\n")
 
     def test_global_instructions_added_and_existing_instructions_overwritten(self):
         template = SCRIPT.parents[1] / "defaults" / "AGENTS.md"
         (self.defaults / "config" / "AGENTS.md").write_text(template.read_text())
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         live = self.agent / "AGENTS.md"
@@ -157,7 +167,7 @@ class InitTests(unittest.TestCase):
                          ["install npm:example@1", "install npm:example@1"])
 
     def test_existing_filtered_package_is_refreshed_when_settings_copy_is_disabled(self):
-        self.env["PI_INSTALL_DEFAULT_SETTINGS"] = "false"
+        self.env["PI_DEFAULT_SETTINGS_ON_INIT"] = "false"
         self.agent.mkdir(parents=True)
         package = {"source": "npm:example@1", "extensions": ["sample.ts"], "skills": []}
         (self.agent / "settings.json").write_text(json.dumps({"packages": [package]}))
@@ -179,7 +189,7 @@ class InitTests(unittest.TestCase):
                          ["install npm:example@latest", "install git:github.com/example/tools"])
 
     def test_restored_data_preserved_with_settings_copy_disabled_and_repeated_start(self):
-        self.env["PI_INSTALL_DEFAULT_SETTINGS"] = "false"
+        self.env["PI_DEFAULT_SETTINGS_ON_INIT"] = "false"
         (self.agent / "extensions").mkdir(parents=True)
         (self.agent / "skills" / "sample").mkdir(parents=True)
         (self.agent / "extensions" / "sample.ts").write_text("custom extension\n")
@@ -201,7 +211,7 @@ class InitTests(unittest.TestCase):
                          ["install npm:example@1", "install npm:example@1"])
 
     def test_default_files_can_each_be_disabled_on_fresh_start(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         for selected, flag in DEFAULT_FILE_SWITCHES.items():
             with self.subTest(file=selected):
                 for name in DEFAULT_FILE_SWITCHES:
@@ -217,7 +227,7 @@ class InitTests(unittest.TestCase):
                 self.env[flag] = "true"
 
     def test_default_files_are_independent_and_overwrite_whole_contents(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         self.agent.mkdir(parents=True)
         custom = '{"custom":true,"items":[9]}\n'
         for selected, flag in DEFAULT_FILE_SWITCHES.items():
@@ -237,7 +247,7 @@ class InitTests(unittest.TestCase):
         self.assertFalse(list(self.agent.rglob(".pi-copy-*.tmp")))
 
     def test_default_file_switches_default_to_true(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         self.agent.mkdir(parents=True)
         for name, flag in DEFAULT_FILE_SWITCHES.items():
             self.env.pop(flag)
@@ -278,7 +288,7 @@ class InitTests(unittest.TestCase):
         self.assertNotIn("secret-session-value", result.stdout + result.stderr)
 
     def test_default_file_symlinks_and_directories_are_preserved(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         self.agent.mkdir(parents=True)
         external = self.root / "external.json"
         external.write_text('{"private":true}\n')
@@ -320,7 +330,7 @@ class InitTests(unittest.TestCase):
         self.assertFalse(list(self.agent.rglob(".pi-copy-*.tmp")))
 
     def test_skills_can_be_disabled_on_fresh_start_independently(self):
-        self.env["PI_INSTALL_CUSTOM_SKILLS"] = "false"
+        self.env["PI_CUSTOM_SKILLS_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Skipping custom skill installation and overwrites", result.stdout)
@@ -330,7 +340,7 @@ class InitTests(unittest.TestCase):
         self.assertEqual((self.home / "pi-calls").read_text(), "install npm:example@1\n")
 
     def test_disabled_skills_preserve_existing_files_and_skip_missing_files_and_invalid_templates(self):
-        self.env["PI_INSTALL_CUSTOM_SKILLS"] = "false"
+        self.env["PI_CUSTOM_SKILLS_ON_INIT"] = "false"
         live = self.agent / "skills" / "sample"
         live.mkdir(parents=True)
         (live / "SKILL.md").write_text("custom skill\n")
@@ -344,7 +354,7 @@ class InitTests(unittest.TestCase):
         self.assertFalse((live / "support.txt").exists())
 
     def test_skill_installation_defaults_to_true(self):
-        self.env.pop("PI_INSTALL_CUSTOM_SKILLS")
+        self.env.pop("PI_CUSTOM_SKILLS_ON_INIT")
         live = self.agent / "skills" / "sample"
         live.mkdir(parents=True)
         (live / "SKILL.md").write_text("old skill\n")
@@ -354,10 +364,10 @@ class InitTests(unittest.TestCase):
         self.assertEqual((live / "support.txt").read_text(), "support\n")
 
     def test_invalid_skill_switch_fails_before_initialization(self):
-        self.env["PI_INSTALL_CUSTOM_SKILLS"] = "invalid"
+        self.env["PI_CUSTOM_SKILLS_ON_INIT"] = "invalid"
         result = self.run_init()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Invalid PI_INSTALL_CUSTOM_SKILLS", result.stderr)
+        self.assertIn("Invalid PI_CUSTOM_SKILLS_ON_INIT", result.stderr)
         self.assertFalse(self.agent.exists())
         self.assertNotIn("COMMAND_EXECUTED", result.stdout)
         self.assertFalse((self.home / "pi-calls").exists())
@@ -416,8 +426,8 @@ class InitTests(unittest.TestCase):
         skills.symlink_to(external, target_is_directory=True)
         for enabled in ("true", "false"):
             with self.subTest(enabled=enabled):
-                self.env["PI_INSTALL_CUSTOM_EXTENSIONS"] = enabled
-                self.env["PI_INSTALL_CUSTOM_SKILLS"] = enabled
+                self.env["PI_CUSTOM_EXTENSIONS_ON_INIT"] = enabled
+                self.env["PI_CUSTOM_SKILLS_ON_INIT"] = enabled
                 result = self.run_init()
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("COMMAND_EXECUTED", result.stdout)
@@ -426,8 +436,8 @@ class InitTests(unittest.TestCase):
                 self.assertEqual(list(external.iterdir()), [])
 
     def test_all_install_switches_can_be_disabled_on_fresh_start(self):
-        for flag in ("PI_INSTALL_DEFAULT_PACKAGES", "PI_INSTALL_CUSTOM_EXTENSIONS",
-                     "PI_INSTALL_CUSTOM_SKILLS", *DEFAULT_FILE_SWITCHES.values()):
+        for flag in ("PI_DEFAULT_PACKAGES_ON_INIT", "PI_CUSTOM_EXTENSIONS_ON_INIT",
+                     "PI_CUSTOM_SKILLS_ON_INIT", *DEFAULT_FILE_SWITCHES.values()):
             self.env[flag] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -439,7 +449,7 @@ class InitTests(unittest.TestCase):
         self.assertFalse((self.home / "pi-calls").exists())
 
     def test_custom_extensions_can_be_disabled_on_fresh_start(self):
-        self.env["PI_INSTALL_CUSTOM_EXTENSIONS"] = "false"
+        self.env["PI_CUSTOM_EXTENSIONS_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Skipping custom extension installation and overwrites", result.stdout)
@@ -449,7 +459,7 @@ class InitTests(unittest.TestCase):
         self.assertEqual((self.home / "pi-calls").read_text(), "install npm:example@1\n")
 
     def test_disabled_custom_extensions_preserve_files_and_do_not_add_missing_files(self):
-        self.env["PI_INSTALL_CUSTOM_EXTENSIONS"] = "false"
+        self.env["PI_CUSTOM_EXTENSIONS_ON_INIT"] = "false"
         live = self.agent / "extensions"
         live.mkdir(parents=True)
         (live / "sample.ts").write_text("my extension\n")
@@ -463,7 +473,7 @@ class InitTests(unittest.TestCase):
         self.assertFalse((live / "new.ts").exists())
 
     def test_custom_extensions_overwrite_recursively_but_preserve_unrelated_files(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         source = self.defaults / "custom-extensions" / "nested"
         live = self.agent / "extensions" / "nested"
         source.mkdir()
@@ -484,7 +494,7 @@ class InitTests(unittest.TestCase):
         self.assertFalse(list(self.agent.rglob(".pi-copy-*.tmp")))
 
     def test_custom_extension_installation_defaults_to_true(self):
-        self.env.pop("PI_INSTALL_CUSTOM_EXTENSIONS")
+        self.env.pop("PI_CUSTOM_EXTENSIONS_ON_INIT")
         live = self.agent / "extensions"
         live.mkdir(parents=True)
         (live / "sample.ts").write_text("old extension\n")
@@ -493,10 +503,10 @@ class InitTests(unittest.TestCase):
         self.assertEqual((live / "sample.ts").read_text(), "default extension\n")
 
     def test_invalid_custom_extension_option_fails_before_initialization(self):
-        self.env["PI_INSTALL_CUSTOM_EXTENSIONS"] = "invalid"
+        self.env["PI_CUSTOM_EXTENSIONS_ON_INIT"] = "invalid"
         result = self.run_init()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Invalid PI_INSTALL_CUSTOM_EXTENSIONS", result.stderr)
+        self.assertIn("Invalid PI_CUSTOM_EXTENSIONS_ON_INIT", result.stderr)
         self.assertFalse(self.agent.exists())
         self.assertNotIn("COMMAND_EXECUTED", result.stdout)
         self.assertFalse((self.home / "pi-calls").exists())
@@ -512,7 +522,7 @@ class InitTests(unittest.TestCase):
                          ["install npm:example@1", "install npm:other@1"])
 
     def test_package_installation_can_be_disabled(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Skipping automatic installation", result.stdout)
@@ -520,8 +530,8 @@ class InitTests(unittest.TestCase):
         self.assertFalse((self.home / "pi-calls").exists())
 
     def test_package_updates_can_be_disabled_for_existing_packages(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
-        self.env["PI_INSTALL_DEFAULT_SETTINGS"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
+        self.env["PI_DEFAULT_SETTINGS_ON_INIT"] = "false"
         self.agent.mkdir(parents=True)
         packages = ["npm:example@1"]
         (self.agent / "settings.json").write_text(json.dumps({"packages": packages}))
@@ -531,12 +541,12 @@ class InitTests(unittest.TestCase):
         self.assertEqual(json.loads((self.agent / "settings.json").read_text())["packages"], packages)
 
     def test_invalid_option_and_invalid_json_template_fail_without_reset(self):
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "invalid"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "invalid"
         result = self.run_init()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Invalid PI_INSTALL_DEFAULT_PACKAGES", result.stderr)
+        self.assertIn("Invalid PI_DEFAULT_PACKAGES_ON_INIT", result.stderr)
         self.assertFalse(self.agent.exists())
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "true"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "true"
         self.agent.mkdir(parents=True)
         settings = self.agent / "settings.json"
         settings.write_text('{"keep":"existing settings"}\n')
@@ -562,7 +572,7 @@ class InitTests(unittest.TestCase):
         external = self.root / "external"
         external.write_text("private\n")
         (self.agent / "extensions" / "sample.ts").symlink_to(external)
-        self.env["PI_INSTALL_DEFAULT_PACKAGES"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(external.read_text(), "private\n")

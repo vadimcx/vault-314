@@ -19,8 +19,8 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 
 1. Compose starts the image with `pi-init` as its entrypoint.
 2. `pi-init` validates switches. An empty agent volume is initialized; an existing marked or nonempty unmarked volume is normally left unchanged. `PI_FORCE_INIT=true` explicitly reruns initialization.
-3. Enabled custom extensions, skills and configuration are copied from `/opt/pi-defaults/`; enabled packages are installed or updated after configuration is copied.
-4. The entrypoint executes the requested command. By default, `pi-startup` shows the project menu when appropriate and then starts Pi.
+3. Enabled custom extensions, skills and configuration are copied from `/opt/pi-defaults/`; enabled packages are installed or updated after configuration is copied. The repository does not ship custom skills by default.
+4. The entrypoint executes the requested command. By default, `pi-startup` shows the start menu when appropriate and then starts Pi.
 
 An incomplete **first** initialization is marked for retry. Initialization is not transactional: a later error can leave earlier changes applied. A failed forced update on an already marked volume requires another explicit initialization. Individual package installation failures are warnings and do not prevent startup.
 
@@ -42,11 +42,11 @@ An incomplete **first** initialization is marked for retry. Initialization is no
 ## Architectural rules
 
 - Preserve credentials, sessions, unrelated files and both volumes during rebuilds and updates; never use `docker compose down -v` for upgrades.
-- All installation switches default to `true` and apply only during initialization. Disabling a switch does not remove or disable existing content.
+- The `PI_*_ON_INIT` switches default to `true` and apply only during initialization. Disabling a switch does not remove or disable existing content.
 - Copy enabled defaults and bundled files without following symlinks; preserve unrelated files and file/directory conflicts. Replace matching regular files atomically, preserving permissions. JSON files are replaced, not merged.
 - Only the four files in `defaults/` are managed as global configuration templates. Package installation can also modify `settings.json`.
 - Removing a bundled source does not delete its persistent copy. A missing copy is restored on the next enabled initialization.
-- Use Compose mounts to define host access and let Docker select the native architecture. Keep Node version defaults aligned across `.env`, Compose and the Dockerfile.
+- Use Compose mounts to define host access and let Docker select the native architecture. Keep Node and npm version defaults aligned across `.env`, `.env.example`, Compose and the Dockerfile.
 - Keep secrets out of source control, images and routine output. See [How to update](documentation.md#how-to-update) and [`.env.example`](../.env.example) for operational switches and update instructions.
 
 ## Verification

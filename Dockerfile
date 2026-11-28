@@ -32,9 +32,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # ==========================================
-# Node.js 26 LTS and its bundled npm
+# Node.js 26 LTS and npm
 # ==========================================
 COPY --from=node-runtime /usr/local/ /usr/local/
+
+ARG NPM_VERSION=12.2.3
+RUN npm install -g --ignore-scripts "npm@${NPM_VERSION}"
 
 # Fail the build if a required CLI is unavailable.
 RUN git --version \

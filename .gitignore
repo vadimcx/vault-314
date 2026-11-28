@@ -1,8 +1,7 @@
-# Local configuration and sensitive backups
+# Local configuration
 .env
 .env.*
 !.env.example
-backups/
 
 # Local operating system and editor files
 .DS_Store

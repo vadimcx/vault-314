@@ -8,7 +8,6 @@
 
 ## Tools and workflow
 - Only implement or change what the user explicitly requests. If unclear, ask first. If extra changes are needed, propose them and wait for approval before implementing.
-- Use the `ponytail` skill for writing code and `ponytail-review` for code reviews, unless project `AGENTS.md` instructions or the user's request conflict.
 - Prefer `rg` for text search, `fd` for file discovery, `jq` for JSON, `git` for version control, and `gh` for GitHub when suitable.
 - Check command availability before first use. Reuse project test/build scripts, lockfiles, and existing conventions.
 - Inspect relevant files before editing. Make small, targeted changes; preserve unrelated user edits.
