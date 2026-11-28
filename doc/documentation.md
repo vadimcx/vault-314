@@ -20,6 +20,8 @@ HOST_READONLY=/home/alex/reference
 
 Inside the container, `/home/alex/projects/MyProject` is available as `/workdir/MyProject`. Select `MyProject` in the start menu to work on it. Changes there affect the host files. Replace the example paths with your own.
 
+Keep read-only folders outside writable mounts. On Linux, the container user has UID/GID `1000`.
+
 To use an API key, set the variable for your provider in the same `.env` file (see [`.env.example`](../.env.example)). For example, for OpenAI:
 
 ```dotenv
@@ -28,7 +30,27 @@ OPENAI_API_KEY=your-openai-api-key
 
 Replace the placeholder with your key and keep `.env` private. You can also use `/login` for OAuth inside the container.
 
+## Launch
+
+Validate the Compose configuration, build the image, and start Pi:
+
+```bash
+docker compose config --quiet
+docker compose build --pull
+docker compose run --rm pi
+```
+
+| Command | Action |
+|---|---|
+| `docker compose run --rm pi` | Open the start menu |
+| `docker compose run --build --rm pi` | Rebuild the image and open the start menu (e.g. after editing `docker/startup.sh`) |
+| `docker compose run --rm pi bash` | Open a shell |
+| `docker compose run --rm pi pi --version` | Show Pi version |
+| `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
+
 ## Start menu
+
+The start menu lets you pick a folder, resume a session, or update extensions and model catalogs.
 
 | Menu key | Action |
 |---|---|

@@ -48,33 +48,19 @@ For an example of how host folders map into the container, see the [workspace ex
 
 ### Launch
 
-Validate, build and start:
-
-```bash
-docker compose config --quiet
-docker compose build --pull
-docker compose run --rm pi
-```
-
-Or build and start with one command:
+Build and start with one command:
 
 ```bash
 docker compose run --build --rm pi
 ```
 
-Keep read-only folders outside writable mounts. On Linux, the container user has UID/GID `1000`.
+Once the image is built, open the start menu without rebuilding:
 
-The start menu lets you pick a folder, resume a session, or update extensions and model catalogs.
+```bash
+docker compose run --rm pi
+```
 
-| Command | Action |
-|---|---|
-| `docker compose run --rm pi` | Open the start menu |
-| `docker compose run --build --rm pi` | Rebuild the image and open the start menu (e.g. after editing `docker/startup.sh`) |
-| `docker compose run --rm pi bash` | Open a shell |
-| `docker compose run --rm pi pi --version` | Show Pi version |
-| `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
-
-For details on persistent storage, updates, workspace access, and the start menu, see the [documentation](doc/documentation.md).
+For more launch commands and details on persistent storage, updates, workspace access, and the start menu, see the [documentation](doc/documentation.md#launch).
 
 ## Included components
 
@@ -109,7 +95,7 @@ Also included:
 │   └── startup.sh          # Interactive launcher
 ├── doc/
 │   ├── architecture.md     # Runtime and design details
-│   ├── documentation.md    # Updates, persistence and access
+│   ├── documentation.md    # Launch, updates, persistence and access
 │   └── msc/
 │       ├── asciiart.txt    # ASCII art
 │       └── cli.gif         # CLI demo
@@ -120,5 +106,5 @@ Also included:
 
 ## Documentation
 
-- [documentation.md](doc/documentation.md) — update instructions, persistence and access.
+- [documentation.md](doc/documentation.md) — launch commands, updates, persistence and access.
 - [architecture.md](doc/architecture.md) — architecture, initialization and data boundaries.
