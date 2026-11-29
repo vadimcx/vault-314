@@ -79,12 +79,9 @@ RUN node "$(npm root -g)/@playwright/mcp/node_modules/playwright/cli.js" \
     && chmod -R a+rX /opt/ms-playwright
 
 # ==========================================
-# Default instructions, custom extensions, skills and configuration
+# Bundled Pi defaults (same layout as in the repository)
 # ==========================================
-COPY packages.txt /opt/pi-defaults/packages.txt
-COPY custom-extensions/ /opt/pi-defaults/custom-extensions/
-COPY custom-skills/ /opt/pi-defaults/custom-skills/
-COPY defaults/ /opt/pi-defaults/config/
+COPY pi-defaults/ /opt/pi-defaults/
 
 # ==========================================
 # Non-root user and directories

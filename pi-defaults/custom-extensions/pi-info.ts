@@ -2,7 +2,7 @@ import { VERSION } from "@earendil-works/pi-coding-agent";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 // Pi startup header: original pixel logo, installed version, configured services.
-// Installed from custom-extensions/ to ~/.pi/agent/extensions/pi-info.ts.
+// Installed from pi-defaults/custom-extensions/ to ~/.pi/agent/extensions/pi-info.ts.
 
 const color = {
   coral: "\x1b[38;2;240;144;130m", // #F09082

@@ -71,6 +71,7 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
   ```
 
   Add `--no-cache` to refresh OS packages and floating versions.
+- Bundled sources now live under `pi-defaults/`. If you have local edits to bundled files, carry them over to the new paths below before rebuilding. Paths inside the container and Docker volumes are unchanged.
 - Rebuilding the image does not reapply bundled defaults to an existing agent volume. To apply them, choose which steps run with the switches below in `.env`, then run:
 
   ```bash
@@ -82,13 +83,13 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
 
 | Switch | When `true` during initialization |
 |---|---|
-| `PI_DEFAULT_PACKAGES_ON_INIT` | Install or update every package in `packages.txt`; pinned versions stay pinned, floating versions refresh |
-| `PI_CUSTOM_EXTENSIONS_ON_INIT` | Copy `custom-extensions/` into Pi's `extensions/` |
-| `PI_CUSTOM_SKILLS_ON_INIT` | Copy `custom-skills/` into Pi's `skills/` |
-| `PI_GLOBAL_AGENTS_ON_INIT` | Copy `defaults/AGENTS.md` to Pi's global instructions; project instructions are unaffected |
-| `PI_DEFAULT_MCP_ON_INIT` | Copy `defaults/mcp.json` |
-| `PI_DEFAULT_MODELS_ON_INIT` | Copy `defaults/models.json` |
-| `PI_DEFAULT_SETTINGS_ON_INIT` | Copy `defaults/settings.json` before package installation |
+| `PI_DEFAULT_PACKAGES_ON_INIT` | Install or update every package in `pi-defaults/packages.txt`; pinned versions stay pinned, floating versions refresh |
+| `PI_CUSTOM_EXTENSIONS_ON_INIT` | Copy `pi-defaults/custom-extensions/` into Pi's `extensions/` |
+| `PI_CUSTOM_SKILLS_ON_INIT` | Copy `pi-defaults/custom-skills/` into Pi's `skills/` |
+| `PI_GLOBAL_AGENTS_ON_INIT` | Copy `pi-defaults/config/AGENTS.md` to Pi's global instructions; project instructions are unaffected |
+| `PI_DEFAULT_MCP_ON_INIT` | Copy `pi-defaults/config/mcp.json` |
+| `PI_DEFAULT_MODELS_ON_INIT` | Copy `pi-defaults/config/models.json` |
+| `PI_DEFAULT_SETTINGS_ON_INIT` | Copy `pi-defaults/config/settings.json` before package installation |
 
 - Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
 - Removed source files stay in the volume; missing copies return on the next enabled initialization. To retire a previously bundled skill on an existing installation, rebuild the image and remove that skill's directory from `~/.pi/agent/skills/` only.
@@ -107,4 +108,4 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
 - Shared files are mounted at `/exchange` and read-only references at `/readonly`. When upgrading from the old mount paths, keep the same host paths in `.env` and update any old references in your existing `~/.pi/agent/AGENTS.md` and custom scripts or configuration.
 - Host MCP servers may be reachable through `host.docker.internal`; Playwright and Chromium run inside the container.
-- Root `AGENTS.md` governs this repository; `defaults/AGENTS.md` provides global Pi instructions.
+- Root `AGENTS.md` governs this repository; `pi-defaults/config/AGENTS.md` provides global Pi instructions.

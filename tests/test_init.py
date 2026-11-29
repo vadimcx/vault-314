@@ -25,7 +25,7 @@ class InitTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         self.home = self.root / "home"
         self.agent = self.home / ".pi" / "agent"
-        self.defaults = self.root / "defaults"
+        self.defaults = self.root / "pi-defaults"
         self.bin = self.root / "bin"
         for folder in (self.home, self.bin, self.defaults / "config",
                        self.defaults / "custom-extensions", self.defaults / "custom-skills" / "sample"):
@@ -139,7 +139,7 @@ class InitTests(unittest.TestCase):
         self.assertEqual(installed.read_text(), "Personal skill\n")
 
     def test_global_instructions_added_and_existing_instructions_overwritten(self):
-        template = SCRIPT.parents[1] / "defaults" / "AGENTS.md"
+        template = SCRIPT.parents[1] / "pi-defaults" / "config" / "AGENTS.md"
         (self.defaults / "config" / "AGENTS.md").write_text(template.read_text())
         self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         result = self.run_init()

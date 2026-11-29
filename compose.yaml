@@ -47,7 +47,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       ZAI_API_KEY: ${ZAI_API_KEY:-}
-      # Bound only to opencode-go through defaults/models.json.
+      # Bound only to opencode-go through pi-defaults/config/models.json.
       # Do not pass OPENCODE_API_KEY: Pi would also enable Zen with it.
       OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
 

@@ -64,7 +64,7 @@ For more launch commands and details on persistent storage, updates, workspace a
 
 ## Included components
 
-The packages in [`packages.txt`](packages.txt) are installed by default:
+The packages in [`pi-defaults/packages.txt`](pi-defaults/packages.txt) are installed by default:
 
 - [pi-mcp-adapter](https://www.npmjs.com/package/pi-mcp-adapter) — connects MCP tools.
 - [pi-web-access](https://www.npmjs.com/package/pi-web-access) — web search and page access.
@@ -74,8 +74,8 @@ The packages in [`packages.txt`](packages.txt) are installed by default:
 Also included:
 
 - [Playwright MCP](https://github.com/microsoft/playwright-mcp) and headless Chromium for browser access.
-- Custom [`pi-info.ts`](custom-extensions/pi-info.ts) extension for the startup header.
-- [`defaults/AGENTS.md`](defaults/AGENTS.md), providing the agent with global instructions.
+- Custom [`pi-info.ts`](pi-defaults/custom-extensions/pi-info.ts) extension for the startup header.
+- [`pi-defaults/config/AGENTS.md`](pi-defaults/config/AGENTS.md), providing the agent with global instructions.
 
 ## Repository structure
 
@@ -86,10 +86,11 @@ Also included:
 ├── .env.example            # Version, path, switch and credential template
 ├── AGENTS.md               # Repository maintenance instructions
 ├── README.md               # Setup and quick start
-├── packages.txt            # Default external Pi packages
-├── custom-extensions/      # Bundled Pi extensions
-├── custom-skills/          # Optional custom Pi skills
-├── defaults/               # Global instructions and Pi configuration templates
+├── pi-defaults/            # Bundled initialization sources
+│   ├── config/             # Global instructions and Pi configuration templates
+│   ├── packages.txt        # Default external Pi packages
+│   ├── custom-extensions/  # Bundled Pi extensions
+│   └── custom-skills/      # Optional custom Pi skills (empty by default)
 ├── docker/
 │   ├── init.sh             # Initialization entrypoint
 │   └── startup.sh          # Interactive launcher
@@ -102,7 +103,7 @@ Also included:
 └── tests/                  # Initialization and launcher unit tests
 ```
 
-`.env` is local configuration, not a bundled source. The root `AGENTS.md` applies to repository work; `defaults/AGENTS.md` is installed as Pi's global instructions inside the container.
+`.env` is local configuration, not a bundled source. The root `AGENTS.md` applies to repository work; `pi-defaults/config/AGENTS.md` is installed as Pi's global instructions inside the container.
 
 ## Documentation
 

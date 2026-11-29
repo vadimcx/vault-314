@@ -1,13 +1,8 @@
 # Only files used by the Dockerfile enter the build context.
 **
 !Dockerfile
-!packages.txt
-!custom-extensions/
-!custom-extensions/**
-!custom-skills/
-!custom-skills/**
-!defaults/
-!defaults/**
+!pi-defaults/
+!pi-defaults/**
 !docker/
 !docker/init.sh
 !docker/startup.sh
