@@ -1,62 +1,79 @@
+
 # ==========================================
 # Base image versions
 # ==========================================
 ARG UBUNTU_VERSION
-ARG NODE_VERSION=26-bookworm-slim
+ARG NODE_VERSION
+ARG UV_VERSION
 
 FROM node:${NODE_VERSION} AS node-runtime
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-runtime
 FROM ubuntu:${UBUNTU_VERSION}
 
-ENV DEBIAN_FRONTEND=noninteractive
+ARG DEBIAN_FRONTEND=noninteractive
 
 # ==========================================
 # System dependencies
 # ==========================================
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
-    gh \
-    python3 \
-    python3-pip \
-    python3-venv \
-    curl \
+    build-essential \
     ca-certificates \
+    curl \
+    fd-find \
+    file \
+    gh \
+    git \
+    jq \
     libatomic1 \
     openssh-client \
+    pandoc \
+    pkg-config \
+    poppler-utils \
+    procps \
+    python3 \
+    python3-venv \
     ripgrep \
-    fd-find \
-    jq \
-    zip \
     unzip \
-    && ln -s /usr/bin/fdfind /usr/local/bin/fd \
-    && fd --version \
+    xz-utils \
+    zip \
+    && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
     && rm -rf /var/lib/apt/lists/*
 
 # ==========================================
-# Node.js 26 LTS and npm
+# Python package and tool management
 # ==========================================
-COPY --from=node-runtime /usr/local/ /usr/local/
-
-ARG NPM_VERSION=12.2.3
-RUN npm install -g --ignore-scripts "npm@${NPM_VERSION}"
-
-# Fail the build if a required CLI is unavailable.
-RUN git --version \
-    && rg --version \
-    && fd --version \
-    && jq --version \
-    && curl --version \
-    && gh --version \
-    && python3 --version \
-    && node --version \
-    && npm --version
+COPY --from=uv-runtime /uv /uvx /usr/local/bin/
 
 # ==========================================
-# 4. Pi Coding Agent
+# Node.js and npm
+# ==========================================
+COPY --from=node-runtime \
+    /usr/local/bin/node \
+    /usr/local/bin/node
+
+COPY --from=node-runtime \
+    /usr/local/lib/node_modules/npm/ \
+    /usr/local/lib/node_modules/npm/
+
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+ARG NPM_VERSION
+
+RUN npm install -g --ignore-scripts \
+    --cache /tmp/npm-cache \
+    "npm@${NPM_VERSION}" \
+    && rm -rf /tmp/npm-cache
+
+# ==========================================
+# Pi Coding Agent
 # ==========================================
 ARG PI_VERSION
 
 RUN npm install -g --ignore-scripts \
-    "@earendil-works/pi-coding-agent@${PI_VERSION}"
+    --cache /tmp/npm-cache \
+    "@earendil-works/pi-coding-agent@${PI_VERSION}" \
+    && rm -rf /tmp/npm-cache
 
 # ==========================================
 # Microsoft Playwright MCP
@@ -64,30 +81,33 @@ RUN npm install -g --ignore-scripts \
 ARG PLAYWRIGHT_MCP_VERSION
 
 RUN npm install -g --ignore-scripts \
-    "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}"
+    --cache /tmp/npm-cache \
+    "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
+    && rm -rf /tmp/npm-cache
 
 # ==========================================
 # Headless Chromium
 # ==========================================
-# Persistent browser binaries within image
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
+    PLAYWRIGHT_MCP_HEADLESS=true \
+    PLAYWRIGHT_MCP_BROWSER=chromium
 
-# Use the Playwright version bundled with
-# Playwright MCP to avoid browser mismatches.
-RUN node "$(npm root -g)/@playwright/mcp/node_modules/playwright/cli.js" \
-    install --with-deps chromium \
-    && chmod -R a+rX /opt/ms-playwright
-
-# ==========================================
-# Bundled Pi defaults (same layout as in the repository)
-# ==========================================
-COPY pi-defaults/ /opt/pi-defaults/
+# Resolve the Playwright version used by MCP
+# rather than installing an independent version.
+RUN set -eu; \
+    playwright_cli="$(node -p \
+        'require("node:path").join(require("node:path").dirname(require("node:module").createRequire(process.argv[1]).resolve("playwright/package.json")), "cli.js")' \
+        "$(npm root -g)/@playwright/mcp/package.json")"; \
+    node "$playwright_cli" install --with-deps chromium; \
+    chmod -R a+rX /opt/ms-playwright; \
+    rm -rf /var/lib/apt/lists/*
 
 # ==========================================
 # Non-root user and directories
 # ==========================================
-# Reuse UID/GID 1000 when the base image already provides them (e.g. ubuntu).
-# Reject conflicting pi accounts rather than silently changing their IDs.
+# Reuse UID/GID 1000 when the base image
+# already provides them.
+# Reject conflicting pi accounts.
 RUN set -eu; \
     if getent passwd pi >/dev/null && [ "$(id -u pi)" != 1000 ]; then \
         echo "Cannot initialize pi: username pi already has a different UID." >&2; \
@@ -116,18 +136,14 @@ RUN set -eu; \
         useradd -m -u 1000 -g pi -s /bin/bash pi; \
     fi; \
     mkdir -p \
-       /home/pi/.pi/agent \
-       /home/pi/tools/bin \
-       /home/pi/tools/browser \
-       /home/pi/tools/python \
-       /home/pi/.cache \
-       /workdir \
-    && chown -R pi:pi \
-       /home/pi \
-       /workdir
-
-# Default files remain under /opt/pi-defaults/config until pi-init installs
-# them according to their per-file switches, including on fresh volumes.
+        /home/pi/.pi/agent \
+        /home/pi/tools/bin \
+        /home/pi/tools/browser \
+        /home/pi/tools/python/uv-tools \
+        /home/pi/tools/python/uv-python \
+        /home/pi/.cache \
+        /workdir; \
+    chown -R pi:pi /home/pi /workdir
 
 # ==========================================
 # Runtime environment
@@ -135,21 +151,81 @@ RUN set -eu; \
 ENV HOME=/home/pi \
     NPM_CONFIG_PREFIX=/home/pi/tools \
     GH_CONFIG_DIR=/home/pi/.pi/agent/gh \
+    UV_TOOL_BIN_DIR=/home/pi/tools/bin \
+    UV_TOOL_DIR=/home/pi/tools/python/uv-tools \
+    UV_PYTHON_INSTALL_DIR=/home/pi/tools/python/uv-python \
+    UV_LINK_MODE=copy \
     PATH="/home/pi/tools/bin:${PATH}"
 
 WORKDIR /workdir
 
 # ==========================================
-# Initialization and separate interactive launcher
+# Bundled Pi defaults
+# ==========================================
+# Defaults are installed by pi-init according
+# to their per-file switches.
+COPY pi-defaults/ /opt/pi-defaults/
+
+# ==========================================
+# Initialization and interactive launcher
 # ==========================================
 COPY docker/init.sh /usr/local/bin/pi-init
 COPY docker/startup.sh /usr/local/bin/pi-startup
 
-RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/pi-startup \
-    && chmod +x /usr/local/bin/pi-init /usr/local/bin/pi-startup
+RUN sed -i 's/\r$//' \
+        /usr/local/bin/pi-init \
+        /usr/local/bin/pi-startup \
+    && chmod +x \
+        /usr/local/bin/pi-init \
+        /usr/local/bin/pi-startup
 
-# Run as non-root user
+# ==========================================
+# Non-root runtime
+# ==========================================
 USER pi
+
+# ==========================================
+# Verify required tools as runtime user
+# ==========================================
+RUN set -eu; \
+    for cli in \
+        bash \
+        git gh \
+        rg fd jq file \
+        curl ssh \
+        python3 uv uvx \
+        node npm npx \
+        gcc g++ make pkg-config \
+        pandoc pdftotext pdfinfo pdftoppm pdfimages \
+        ps pgrep pkill free \
+        tar zip unzip xz unxz \
+        pi playwright-mcp; \
+    do \
+        command -v "$cli" >/dev/null || { \
+            echo "Missing required CLI: $cli" >&2; \
+            exit 1; \
+        }; \
+    done; \
+    git --version; \
+    gh --version; \
+    rg --version; \
+    fd --version; \
+    jq --version; \
+    file --version; \
+    curl --version; \
+    python3 --version; \
+    uv --version; \
+    uvx --version; \
+    gcc --version; \
+    pkg-config --version; \
+    pandoc --version; \
+    pdftotext -v; \
+    ps --version; \
+    xz --version; \
+    node --version; \
+    npm --version; \
+    pi --version; \
+    playwright-mcp --help >/dev/null
 
 ENTRYPOINT ["/usr/local/bin/pi-init"]
 CMD ["/usr/local/bin/pi-startup"]

@@ -1,3 +1,4 @@
+
 name: vault-314
 
 services:
@@ -14,8 +15,9 @@ services:
       context: .
       args:
         UBUNTU_VERSION: ${UBUNTU_VERSION:?Missing UBUNTU_VERSION}
-        NODE_VERSION: ${NODE_VERSION:-26-bookworm-slim}
-        NPM_VERSION: ${NPM_VERSION:-12.2.3}
+        NODE_VERSION: ${NODE_VERSION:?Missing NODE_VERSION}
+        NPM_VERSION: ${NPM_VERSION:?Missing NPM_VERSION}
+        UV_VERSION: ${UV_VERSION:?Missing UV_VERSION}
         PI_VERSION: ${PI_VERSION:?Missing PI_VERSION}
         PLAYWRIGHT_MCP_VERSION: ${PLAYWRIGHT_MCP_VERSION:?Missing PLAYWRIGHT_MCP_VERSION}
 
@@ -33,7 +35,7 @@ services:
     # Environment variables
     # ==========================================
     environment:
-      HOME: /home/pi
+      # Initialization
       PI_FORCE_INIT: ${PI_FORCE_INIT:-false}
       PI_DEFAULT_PACKAGES_ON_INIT: ${PI_DEFAULT_PACKAGES_ON_INIT:-true}
       PI_CUSTOM_EXTENSIONS_ON_INIT: ${PI_CUSTOM_EXTENSIONS_ON_INIT:-true}
@@ -42,23 +44,32 @@ services:
       PI_DEFAULT_MCP_ON_INIT: ${PI_DEFAULT_MCP_ON_INIT:-true}
       PI_DEFAULT_MODELS_ON_INIT: ${PI_DEFAULT_MODELS_ON_INIT:-true}
       PI_DEFAULT_SETTINGS_ON_INIT: ${PI_DEFAULT_SETTINGS_ON_INIT:-true}
-      # Optional provider API keys; OAuth login is also available where supported.
+
+      # Persistent package caches
+      UV_CACHE_DIR: /home/pi/tools/cache/uv
+      NPM_CONFIG_CACHE: /home/pi/tools/cache/npm
+
+      # Optional provider API keys.
+      # OAuth login is also available where supported.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       ZAI_API_KEY: ${ZAI_API_KEY:-}
-      # Bound only to opencode-go through pi-defaults/config/models.json.
-      # Do not pass OPENCODE_API_KEY: Pi would also enable Zen with it.
+
+      # Bound only to opencode-go through models.json.
+      # Do not pass OPENCODE_API_KEY.
       OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
 
     # ==========================================
     # Persistent volumes and host access
     # ==========================================
     volumes:
-      # Pi configuration, OAuth, extensions, skills, MCP
+      # Pi configuration, OAuth, extensions,
+      # skills, MCP and provider settings
       - pi-agent-data:/home/pi/.pi/agent
 
-      # Additional tools and browser profiles
+      # User tools, Python runtimes,
+      # package caches and browser profiles
       - pi-tools:/home/pi/tools
 
       # Host projects - read/write/delete
@@ -69,7 +80,7 @@ services:
         bind:
           create_host_path: false
 
-      # Shared exchange folder - read/write, including deletion
+      # Shared exchange folder - read/write/delete
       - type: bind
         source: ${HOST_EXCHANGE:?Set HOST_EXCHANGE in .env}
         target: /exchange
