@@ -77,7 +77,7 @@ read_choice() {
 }
 
 launch_pi() {
-    printf ' Initializing vault-314 ...'
+    printf ' Initializing ...'
     exec "$@"
 }
 
