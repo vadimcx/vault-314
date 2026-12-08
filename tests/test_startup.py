@@ -119,7 +119,7 @@ class StartupTests(unittest.TestCase):
         status, output = self.launch(choices="2\n")
         self.assertEqual(status, 0)
         self.assertIn(
-            "Selection: 2 Initializing vault-314 ...PI_CWD="
+            "Selection: 2 Initializing ...PI_CWD="
             + str(self.workdir / "My Project"),
             output,
         )
