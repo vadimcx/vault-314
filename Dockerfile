@@ -8,7 +8,7 @@ ARG UV_VERSION
 
 FROM node:${NODE_VERSION} AS node-runtime
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-runtime
-FROM ubuntu:${UBUNTU_VERSION}
+FROM ubuntu:${UBUNTU_VERSION} AS pi-base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -107,55 +107,44 @@ RUN set -eu; \
 # ==========================================
 # Reuse UID/GID 1000 when the base image
 # already provides them.
-# Reject conflicting pi accounts.
 RUN set -eu; \
-    if getent passwd pi >/dev/null && [ "$(id -u pi)" != 1000 ]; then \
-        echo "Cannot initialize pi: username pi already has a different UID." >&2; \
-        exit 1; \
-    fi; \
-    if getent group pi >/dev/null; then \
-        if [ "$(getent group pi | cut -d: -f3)" != 1000 ]; then \
-            echo "Cannot initialize pi: group pi already has a different GID." >&2; \
-            exit 1; \
-        fi; \
-    elif getent group 1000 >/dev/null; then \
-        groupmod -n pi "$(getent group 1000 | cut -d: -f1)"; \
+    if getent group 1000 >/dev/null; then \
+        existing_group="$(getent group 1000 | cut -d: -f1)"; \
+        [ "$existing_group" = agent ] || groupmod -n agent "$existing_group"; \
     else \
-        groupadd -g 1000 pi; \
+        groupadd -g 1000 agent; \
     fi; \
     if getent passwd 1000 >/dev/null; then \
         existing_user="$(getent passwd 1000 | cut -d: -f1)"; \
-        if [ "$existing_user" != pi ]; then \
-            usermod -l pi "$existing_user"; \
+        [ "$existing_user" = agent ] || usermod -l agent "$existing_user"; \
+        if [ "$(getent passwd agent | cut -d: -f6)" != /home/agent ]; then \
+            usermod -d /home/agent -m agent; \
         fi; \
-        if [ "$(getent passwd pi | cut -d: -f6)" != /home/pi ]; then \
-            usermod -d /home/pi -m pi; \
-        fi; \
-        usermod -g pi -s /bin/bash pi; \
+        usermod -g agent -s /bin/bash agent; \
     else \
-        useradd -m -u 1000 -g pi -s /bin/bash pi; \
+        useradd -m -u 1000 -g agent -s /bin/bash agent; \
     fi; \
     mkdir -p \
-        /home/pi/.pi/agent \
-        /home/pi/tools/bin \
-        /home/pi/tools/browser \
-        /home/pi/tools/python/uv-tools \
-        /home/pi/tools/python/uv-python \
-        /home/pi/.cache \
+        /home/agent/.pi/agent \
+        /home/agent/tools/bin \
+        /home/agent/tools/browser \
+        /home/agent/tools/python/uv-tools \
+        /home/agent/tools/python/uv-python \
+        /home/agent/.cache \
         /workdir; \
-    chown -R pi:pi /home/pi /workdir
+    chown -R agent:agent /home/agent /workdir
 
 # ==========================================
 # Runtime environment
 # ==========================================
-ENV HOME=/home/pi \
-    NPM_CONFIG_PREFIX=/home/pi/tools \
-    GH_CONFIG_DIR=/home/pi/.pi/agent/gh \
-    UV_TOOL_BIN_DIR=/home/pi/tools/bin \
-    UV_TOOL_DIR=/home/pi/tools/python/uv-tools \
-    UV_PYTHON_INSTALL_DIR=/home/pi/tools/python/uv-python \
+ENV HOME=/home/agent \
+    NPM_CONFIG_PREFIX=/home/agent/tools \
+    GH_CONFIG_DIR=/home/agent/.pi/agent/gh \
+    UV_TOOL_BIN_DIR=/home/agent/tools/bin \
+    UV_TOOL_DIR=/home/agent/tools/python/uv-tools \
+    UV_PYTHON_INSTALL_DIR=/home/agent/tools/python/uv-python \
     UV_LINK_MODE=copy \
-    PATH="/home/pi/tools/bin:${PATH}"
+    PATH="/home/agent/tools/bin:${PATH}"
 
 WORKDIR /workdir
 
@@ -182,7 +171,7 @@ RUN sed -i 's/\r$//' \
 # ==========================================
 # Non-root runtime
 # ==========================================
-USER pi
+USER agent
 
 # ==========================================
 # Verify required tools as runtime user
@@ -229,3 +218,27 @@ RUN set -eu; \
 
 ENTRYPOINT ["/usr/local/bin/pi-init"]
 CMD ["/usr/local/bin/pi-startup"]
+
+# Optional Linux server; Pi-only builds do not fetch Orca.
+FROM pi-base AS orca
+ARG ORCA_VERSION
+ARG TARGETARCH
+COPY docker/orca-${ORCA_VERSION}.sha256 /tmp/orca.sha256
+USER root
+RUN set -eu; \
+    case "$TARGETARCH" in amd64) arch=x64 ;; arm64) arch=arm64 ;; *) exit 1 ;; esac; \
+    cd /tmp; archive="orca-server-linux-$arch.tar.gz"; \
+    curl -fsSL --retry 3 -o "$archive" "https://github.com/stablyai/orca/releases/download/$ORCA_VERSION/$archive"; \
+    sha256sum --check --strict --ignore-missing orca.sha256; \
+    mkdir -p /opt/orca-server; \
+    tar -xzf "$archive" -C /opt/orca-server --strip-components=1; \
+    rm "$archive" orca.sha256; \
+    install -d -m 0700 -o agent -g agent /home/agent/orca
+USER agent
+ENV ORCA_USER_DATA_PATH=/home/agent/orca/state \
+    PATH="/opt/orca-server/bin:${PATH}"
+RUN orca-ide serve --help >/dev/null
+CMD ["orca-ide", "serve", "--no-pairing", "--refuse-public"]
+
+# Keep the default target Pi-only as well.
+FROM pi-base AS pi

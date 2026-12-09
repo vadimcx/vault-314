@@ -8,7 +8,7 @@
         "--browser",
         "chromium",
         "--user-data-dir",
-        "/home/pi/tools/browser/profile"
+        "/home/agent/tools/browser/profile"
       ]
     }
   }

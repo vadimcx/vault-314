@@ -48,6 +48,25 @@ docker compose run --rm pi
 | `docker compose run --rm pi pi --version` | Show Pi version |
 | `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
 
+`./start.sh` offers **1) Pi** (interactive) and **2) Orca server** (background). The labels say **Set up and run** when Pi needs initialization, **Build and run** when the selected image is missing, or **Run** when ready. With an existing volume but neither image available for inspection, the menu indicates the required build; `pi-init` decides whether setup is needed at launch. Press Ctrl+C to cancel.
+
+For Orca, the launcher shows build output and the current startup logs until the server accepts TCP connections. It reports an early exit or timeout (default 600 seconds; set `ORCA_START_TIMEOUT` in the host shell to override). It then shows the pairing command on success and returns to the shell. Closing the terminal does not stop Orca. **Show Orca connection info** uses the running server without restarting or automatically pairing it.
+
+Use one mode at a time; stop Orca before switching to standalone Pi, especially before initialization or package updates.
+
+## Orca server
+
+```bash
+docker compose --profile orca up -d --build orca
+docker compose exec orca orca-ide pair --address 127.0.0.1
+```
+
+Run `pair` once the server is ready. Paste the private link into the Orca desktop client's **Add server** dialog. It grants shell access with the agent's permissions; never share it in logs. On the server, open an existing folder under `/workdir` and select Pi. No clone or `orca.yaml` is required. Stop the server with `docker compose stop orca`; its volumes remain in place.
+
+Pi's Playwright tools are separate from Orca browser panes, which are not included in the server-only build.
+
+Both modes read one Compose `.env`; only selected variables reach the containers. `ORCA_PORT` defaults to `6768`. The host port is bound to `127.0.0.1`; for another computer, forward that port over SSH. `ORCA_PAIRING_ADDRESS` sets the advertised address, not the bind address. Pass the client-reachable address to `pair --address`. See [upstream pairing instructions](https://orca.dev/docs/remote-servers).
+
 ## Start menu
 
 The start menu lets you pick a folder, resume a session, or update extensions and model catalogs.
@@ -63,15 +82,18 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
 
 ## How to update
 
-- This checkout pins Pi to `1.7.0` in `.env.example`. To upgrade an existing checkout, set `PI_VERSION=1.7.0` in `.env`. Rebuild after changing image versions or bundled files:
+- End active sessions, stop Orca if running, then back up the volumes. Update the checkout and compare `.env.example` with your local `.env`; keep your paths and credentials. After changing image versions or bundled files, rebuild explicitly with the matching Compose commands:
 
   ```bash
-  docker compose build --pull
+  docker compose build --pull pi
   docker compose run --rm pi
+  # Or, for the server:
+  docker compose --profile orca build --pull orca
+  docker compose --profile orca up -d orca
   ```
 
   Add `--no-cache` to refresh OS packages and floating versions.
-- Bundled sources now live under `pi-defaults/`. If you have local edits to bundled files, carry them over to the new paths below before rebuilding. Paths inside the container and Docker volumes are unchanged.
+- For a new Orca release, pin its tag in `ORCA_VERSION` and add `docker/orca-<tag>.sha256` with both Linux archive digests from the [release](https://github.com/stablyai/orca/releases). Keep `.env.example` and the Compose fallback in sync. The image verifies the native archive before extraction. No in-place server update is required.
 - Rebuilding the image does not reapply bundled defaults to an existing agent volume. To apply them, choose which steps run with the switches below in `.env`, then run:
 
   ```bash
@@ -79,7 +101,7 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
   ```
 
   Alternatively, set `PI_FORCE_INIT=true` in `.env`; reset it to `false` afterward to avoid initialization on every start.
-- All `PI_*_ON_INIT` switches default to `true`. Set one to `false` to skip that step. When upgrading from an older checkout, rename the step switches in `.env` to the names below before rebuilding. Keep their values. The old names are ignored; `PI_FORCE_INIT` is unchanged.
+- All `PI_*_ON_INIT` switches default to `true`. Set one to `false` to skip that step.
 
 | Switch | When `true` during initialization |
 |---|---|
@@ -100,12 +122,13 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
 
 | Volume | Container path | Contents |
 |---|---|---|
-| `pi-agent-data` | `/home/pi/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
-| `pi-tools` | `/home/pi/tools` | Tools, dependencies, browser profiles |
+| `pi-agent-data` | `/home/agent/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
+| `agent-tools` | `/home/agent/tools` | Tools, dependencies, browser profiles |
+| `orca-data` | `/home/agent/orca` | Server state and pairings (`state/`), default worktrees; Orca only |
 
 - Pi can install tools and dependencies in the volumes for use across restarts.
-- Volume names are shared across checkouts on the same Docker daemon; do not run instances in parallel.
+- Compose scopes volumes to its project name (`vault-314` by default). Keep that name stable across rebuilds and restore all volumes for the mode you use. Losing `orca-data` requires pairing clients again.
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
-- Shared files are mounted at `/exchange` and read-only references at `/readonly`. When upgrading from the old mount paths, keep the same host paths in `.env` and update any old references in your existing `~/.pi/agent/AGENTS.md` and custom scripts or configuration.
+- Shared files are mounted at `/exchange` and read-only references at `/readonly`.
 - Host MCP servers may be reachable through `host.docker.internal`; Playwright and Chromium run inside the container.
 - Root `AGENTS.md` governs this repository; `pi-defaults/config/AGENTS.md` provides global Pi instructions.

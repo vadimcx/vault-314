@@ -78,6 +78,17 @@ class InitTests(unittest.TestCase):
         self.assertEqual(settings.read_bytes(), (self.defaults / "config" / "settings.json").read_bytes())
         self.assertEqual(len((self.home / "pi-calls").read_text().splitlines()), 2)
 
+    def test_non_pi_command_runs_after_initialization_on_fresh_volume(self):
+        # Orca uses the same entrypoint with its own command.
+        self.env["PI_FORCE_INIT"] = "false"
+        result = subprocess.run(["/bin/sh", str(SCRIPT), "/bin/echo", "SERVER_STARTED"],
+                                env=self.env, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Initialization completed.", result.stdout)
+        self.assertEqual(result.stdout.splitlines()[-1], "SERVER_STARTED")
+        self.assertTrue((self.agent / ".pi-initialized").is_file())
+        self.assertTrue((self.agent / "models.json").is_file())
+
     def test_failed_first_initialization_is_retried(self):
         self.env["PI_FORCE_INIT"] = "false"
         template = self.defaults / "config" / "settings.json"

@@ -1,7 +1,7 @@
 # vault-314
 
 - Use English for documentation, comments and user-facing output.
-- Never commit or expose secrets. Preserve credentials, sessions and both Docker volumes; never use `docker compose down -v` for upgrades.
+- Never commit or expose secrets. Preserve credentials, sessions and all persistent volumes; never use `docker compose down -v` for upgrades.
 - Before changing Docker, initialization, persistence or bundled defaults, read `doc/architecture.md` and the relevant code and tests.
 - When repository or configuration changes affect the architecture, update `doc/architecture.md` in the same change. Keep it brief: add or revise only essential details and remove outdated ones.
 - Keep `.env.example` and `README.md` in sync with changes to switches and overwrite behavior.

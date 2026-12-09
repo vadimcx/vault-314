@@ -1,14 +1,12 @@
 # vault-314
 
-Dockerized Pi with persistent storage, selectable host folders, web search, a headless browser preconfigured via Playwright MCP inside the container, questions with selectable answers and subagents.
+Run Pi alone or with an optional [Orca server](https://orca.dev/docs/remote-servers). Both modes use the same projects, Pi logins and tools.
 
 ![vault-314 CLI demo](doc/msc/cli.gif)
 
-## 
-
 ### Prerequisites
 
-- Docker & Docker Compose
+- Docker & Docker Compose (`jq` on the host for the optional `./start.sh` menu)
 - WSL on Windows *(or use equivalent PowerShell commands)*
 
 ### Setup
@@ -48,19 +46,22 @@ For an example of how host folders map into the container, see the [workspace ex
 
 ### Launch
 
-Build and start with one command:
+Open the host menu (Bash on Linux, macOS or WSL):
 
 ```bash
-docker compose run --build --rm pi
+./start.sh
 ```
 
-Once the image is built, open the start menu without rebuilding:
+Choose **1** for Pi in the terminal or **2** for the Orca background server. The labels show whether setup or an image build is needed. Orca streams its startup output, then the menu prints the pairing command and returns to the shell. You can close the terminal without stopping Orca. If Orca is already running, option 2 shows connection info without restarting it.
+
+To build and launch directly instead:
 
 ```bash
-docker compose run --rm pi
+docker compose run --build --rm pi                   # Pi only; no Orca download
+docker compose --profile orca up -d --build orca     # Orca with Pi
 ```
 
-For more launch commands and details on persistent storage, updates, workspace access, and the start menu, see the [documentation](doc/documentation.md#launch).
+[Pair your Orca client](doc/documentation.md#orca-server) from a private terminal. The server is published on loopback only; the server-only build does not include a browser client. See [updates](doc/documentation.md#how-to-update) for rebuilding without resetting volumes.
 
 ## Included components
 
@@ -81,7 +82,8 @@ Also included:
 
 ```text
 .
-├── Dockerfile              # Image, runtime tools and bundled sources
+├── start.sh                # Host mode selector
+├── Dockerfile              # Pi and Orca image targets
 ├── compose.yaml            # Build arguments, environment, mounts and volumes
 ├── .env.example            # Version, path, switch and credential template
 ├── AGENTS.md               # Repository maintenance instructions
@@ -93,7 +95,8 @@ Also included:
 │   └── custom-skills/      # Optional custom Pi skills (empty by default)
 ├── docker/
 │   ├── init.sh             # Initialization entrypoint
-│   └── startup.sh          # Interactive launcher
+│   ├── startup.sh          # In-container Pi menu
+│   └── orca-v*.sha256      # Pinned server archive checksums
 ├── doc/
 │   ├── architecture.md     # Runtime and design details
 │   ├── documentation.md    # Launch, updates, persistence and access

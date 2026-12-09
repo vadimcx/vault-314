@@ -2,8 +2,8 @@
 set -eu
 
 # Configuration
-AGENT_DIR="${HOME:-/home/pi}/.pi/agent"
-TOOLS_DIR="${HOME:-/home/pi}/tools"
+AGENT_DIR="${HOME:-/home/agent}/.pi/agent"
+TOOLS_DIR="${HOME:-/home/agent}/tools"
 DEFAULTS_DIR="${PI_DEFAULTS_DIR:-/opt/pi-defaults}"
 INSTALL_DEFAULT_PACKAGES="${PI_DEFAULT_PACKAGES_ON_INIT:-true}"
 INSTALL_CUSTOM_EXTENSIONS="${PI_CUSTOM_EXTENSIONS_ON_INIT:-true}"

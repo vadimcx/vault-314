@@ -3,17 +3,16 @@ name: vault-314
 
 services:
   pi:
-    container_name: vault-314
-
     # Docker selects the native architecture by default.
     # Set platform explicitly only when a different architecture is needed.
 
     # ==========================================
     # Build configuration
     # ==========================================
-    build:
+    build: &pi-build
       context: .
-      args:
+      target: pi
+      args: &pi-build-args
         UBUNTU_VERSION: ${UBUNTU_VERSION:?Missing UBUNTU_VERSION}
         NODE_VERSION: ${NODE_VERSION:?Missing NODE_VERSION}
         NPM_VERSION: ${NPM_VERSION:?Missing NPM_VERSION}
@@ -46,8 +45,8 @@ services:
       PI_DEFAULT_SETTINGS_ON_INIT: ${PI_DEFAULT_SETTINGS_ON_INIT:-true}
 
       # Persistent package caches
-      UV_CACHE_DIR: /home/pi/tools/cache/uv
-      NPM_CONFIG_CACHE: /home/pi/tools/cache/npm
+      UV_CACHE_DIR: /home/agent/tools/cache/uv
+      NPM_CONFIG_CACHE: /home/agent/tools/cache/npm
 
       # Optional provider API keys.
       # OAuth login is also available where supported.
@@ -66,11 +65,11 @@ services:
     volumes:
       # Pi configuration, OAuth, extensions,
       # skills, MCP and provider settings
-      - pi-agent-data:/home/pi/.pi/agent
+      - pi-agent-data:/home/agent/.pi/agent
 
       # User tools, Python runtimes,
       # package caches and browser profiles
-      - pi-tools:/home/pi/tools
+      - agent-tools:/home/agent/tools
 
       # Host projects - read/write/delete
       - type: bind
@@ -96,12 +95,27 @@ services:
         bind:
           create_host_path: false
 
-# ==========================================
-# Persistent Docker volumes
-# ==========================================
+  # Inherit Pi's environment and mounts, not a running Pi container.
+  orca:
+    extends: pi
+    profiles: [orca]
+    image: vault-314-orca:local
+    build:
+      <<: *pi-build
+      target: orca
+      args:
+        <<: *pi-build-args
+        ORCA_VERSION: ${ORCA_VERSION:-v1.4.301}
+    hostname: orca
+    stdin_open: false
+    tty: false
+    ports:
+      - "127.0.0.1:${ORCA_PORT:-6768}:${ORCA_PORT:-6768}"
+    command: ["orca-ide", "serve", "--bind", "0.0.0.0", "--port", "${ORCA_PORT:-6768}", "--pairing-address", "${ORCA_PAIRING_ADDRESS:-127.0.0.1}", "--no-pairing", "--refuse-public"]
+    volumes:
+      - orca-data:/home/agent/orca
+
 volumes:
   pi-agent-data:
-    name: pi-agent-data
-
-  pi-tools:
-    name: pi-tools
+  agent-tools:
+  orca-data:

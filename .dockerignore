@@ -5,6 +5,7 @@
 !pi-defaults/**
 !docker/
 !docker/init.sh
+!docker/orca-v*.sha256
 !docker/startup.sh
 
 # Never send local artifacts, even inside allowed directories.
