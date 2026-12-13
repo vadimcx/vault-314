@@ -96,16 +96,15 @@ RUN --mount=type=cache,target=/root/.npm \
 # Non-root user and directories
 # ==========================================
 # Reuse UID/GID 1000 when the base image
-# already provides them.
-# Reject conflicting pi accounts.
+# already provides them. Keep the pi group and home path for compatibility.
 RUN set -eu; \
-    if getent passwd pi >/dev/null && [ "$(id -u pi)" != 1000 ]; then \
-        echo "Cannot initialize pi: username pi already has a different UID." >&2; \
+    if getent passwd agent >/dev/null && [ "$(id -u agent)" != 1000 ]; then \
+        echo "Cannot initialize agent: username agent already has a different UID." >&2; \
         exit 1; \
     fi; \
     if getent group pi >/dev/null; then \
         if [ "$(getent group pi | cut -d: -f3)" != 1000 ]; then \
-            echo "Cannot initialize pi: group pi already has a different GID." >&2; \
+            echo "Cannot initialize agent: group pi already has a different GID." >&2; \
             exit 1; \
         fi; \
     elif getent group 1000 >/dev/null; then \
@@ -115,15 +114,15 @@ RUN set -eu; \
     fi; \
     if getent passwd 1000 >/dev/null; then \
         existing_user="$(getent passwd 1000 | cut -d: -f1)"; \
-        if [ "$existing_user" != pi ]; then \
-            usermod -l pi "$existing_user"; \
+        if [ "$existing_user" != agent ]; then \
+            usermod -l agent "$existing_user"; \
         fi; \
-        if [ "$(getent passwd pi | cut -d: -f6)" != /home/pi ]; then \
-            usermod -d /home/pi -m pi; \
+        if [ "$(getent passwd agent | cut -d: -f6)" != /home/pi ]; then \
+            usermod -d /home/pi -m agent; \
         fi; \
-        usermod -g pi -s /bin/bash pi; \
+        usermod -g pi -s /bin/bash agent; \
     else \
-        useradd -m -u 1000 -g pi -s /bin/bash pi; \
+        useradd -m -u 1000 -g pi -d /home/pi -s /bin/bash agent; \
     fi; \
     mkdir -p \
         /home/pi/.pi/agent \
@@ -133,7 +132,7 @@ RUN set -eu; \
         /home/pi/tools/python/uv-python \
         /home/pi/.cache \
         /workdir; \
-    chown -R pi:pi /home/pi /workdir
+    chown -R agent:pi /home/pi /workdir
 
 # ==========================================
 # Runtime environment
@@ -149,7 +148,7 @@ ENV HOME=/home/pi \
 
 WORKDIR /workdir
 
-USER pi
+USER agent
 
 # ==========================================
 # Verify required tools as runtime user
@@ -202,6 +201,6 @@ RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/pi-startup \
     && chmod +x /usr/local/bin/pi-init /usr/local/bin/pi-startup
 COPY pi-defaults/ /opt/pi-defaults/
 
-USER pi
+USER agent
 ENTRYPOINT ["/usr/local/bin/pi-init"]
 CMD ["/usr/local/bin/pi-startup"]

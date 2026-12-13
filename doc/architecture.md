@@ -8,7 +8,7 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 
 | Component | Responsibility |
 |---|---|
-| Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium and supporting tools; runs as user `pi` |
+| Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium and supporting tools; runs as user `agent` |
 | Compose | Builds the image and supplies selected environment variables, mounts and persistent volumes |
 | `pi-init` | Validates switches, initializes or updates enabled defaults, then executes the requested command |
 | `pi-startup` | Lists direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
@@ -39,6 +39,7 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 | `/readonly` | `HOST_READONLY` bind mount | Host files: read-only |
 | `/opt/pi-defaults` | Image | Mirrors `pi-defaults/` in the repository; used during initialization |
 
+- The `agent` account uses UID/GID `1000`, the `pi` group and `/home/pi` to keep existing volume paths and ownership compatible.
 - Containers are disposable; the named volumes are not. Their fixed names are shared across checkouts on the same Docker daemon.
 - Keep read-only host folders outside writable mounts. The agent and installed packages can access available credentials, writable files and the network.
 - Host MCP services may be reachable through `host.docker.internal`. Docker isolation is not a substitute for trusting packages and projects.

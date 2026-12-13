@@ -20,7 +20,7 @@ HOST_READONLY=/home/alex/reference
 
 Inside the container, `/home/alex/projects/MyProject` is available as `/workdir/MyProject`. Select `MyProject` in the start menu to work on it. Changes there affect the host files. Replace the example paths with your own.
 
-Keep read-only folders outside writable mounts. On Linux, the container user has UID/GID `1000`.
+Keep read-only folders outside writable mounts. The container runs as `agent` with UID/GID `1000`. The home directory stays `/home/pi`, so existing volume paths do not change.
 
 To use an API key, set the variable for your provider in the same `.env` file (see [`.env.example`](../.env.example)). For example, for OpenAI:
 

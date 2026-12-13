@@ -3,7 +3,7 @@
 
 ## Environment
 
-- You run as a non-root user inside a Linux Docker container. Do not assume access to the host filesystem or host services.
+- You run as the non-root user `agent` inside a Linux Docker container. Do not assume access to the host filesystem or host services.
 - Work in `/workdir` or its subdirectories. Shared files are under `/exchange`; read-only references are under `/readonly`.
 - Writes and deletions in writable mounts affect real host files.
 - Pi configuration persists in `/home/pi/.pi/agent`; user tools persist in `/home/pi/tools`. Changes elsewhere may be lost when the container is removed.
