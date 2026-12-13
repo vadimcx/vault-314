@@ -122,17 +122,7 @@ function serviceLines(services: Service[], width: number, error = false): string
   return lines;
 }
 
-function renderHeader(width: number, ctx: ExtensionContext): string[] {
-  if (width < 12) return [];
-
-  let services: Service[] = [];
-  let error = false;
-  try {
-    services = configuredServices(ctx);
-  } catch {
-    error = true;
-  }
-
+function renderHeader(width: number, services: Service[], error = false): string[] {
   const pad = "  ";
   const gap = "   ";
   const blockWidth = width >= 34 ? 4 : 2;
@@ -165,12 +155,22 @@ function renderHeader(width: number, ctx: ExtensionContext): string[] {
 
 function showHeader(ctx: ExtensionContext): void {
   if (ctx.mode !== "tui") return;
-  ctx.ui.setHeader(() => ({
-    render(width: number): string[] {
-      return renderHeader(width, ctx);
-    },
-    invalidate(): void {},
-  }));
+  ctx.ui.setHeader(() => {
+    // Reuse the provider list across redraws until Pi invalidates the header.
+    let services: Service[] | undefined;
+    return {
+      render(width: number): string[] {
+        if (width < 12) return [];
+        try {
+          services ??= configuredServices(ctx);
+        } catch {
+          return renderHeader(width, [], true);
+        }
+        return renderHeader(width, services);
+      },
+      invalidate(): void { services = undefined; },
+    };
+  });
 }
 
 export default function piLogoExtension(pi: ExtensionAPI): void {

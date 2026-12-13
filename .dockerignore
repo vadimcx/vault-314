@@ -5,6 +5,7 @@
 !pi-defaults/**
 !docker/
 !docker/init.sh
+!docker/pi-init.cjs
 !docker/startup.sh
 
 # Never send local artifacts, even inside allowed directories.

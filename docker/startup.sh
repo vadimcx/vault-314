@@ -39,12 +39,12 @@ menu_row() {
 }
 
 folder_label() {
-    # Use printable single-column characters for names in the frame.
-    local LC_ALL=C name=$1
-    if [[ "$name" != / && "$name" == *[![:alnum:]_.\ -]* ]]; then
-        printf '%q' "$name"
+    # Set the label without spawning a subshell for every directory.
+    local LC_ALL=C
+    if [[ $1 == *[![:alnum:]_.\ -]* ]]; then
+        printf -v name '%q' "$1"
     else
-        printf '%s' "$name"
+        name=$1
     fi
 }
 
@@ -126,7 +126,7 @@ while true; do
     for index in "${!folders[@]}"; do
         name=/
         if (( index > 0 )); then
-            name=$(folder_label "${folders[$index]##*/}")
+            folder_label "${folders[$index]##*/}"
         fi
         printf -v item '%3s) %s' "$index" "$name"
         if (( index % 2 == 1 )); then

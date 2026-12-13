@@ -1,13 +1,7 @@
-
 name: vault-314
 
 services:
   pi:
-    container_name: vault-314
-
-    # Docker selects the native architecture by default.
-    # Set platform explicitly only when a different architecture is needed.
-
     # ==========================================
     # Build configuration
     # ==========================================
@@ -20,13 +14,18 @@ services:
         UV_VERSION: ${UV_VERSION:?Missing UV_VERSION}
         PI_VERSION: ${PI_VERSION:?Missing PI_VERSION}
         PLAYWRIGHT_MCP_VERSION: ${PLAYWRIGHT_MCP_VERSION:?Missing PLAYWRIGHT_MCP_VERSION}
+        AGENT_UID: "${AGENT_UID:-1000}"
+        AGENT_GID: "${AGENT_GID:-1000}"
 
-    image: vault-314:local
+    image: ${COMPOSE_PROJECT_NAME:-vault-314}:local
 
     # ==========================================
     # Runtime
     # ==========================================
     init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     shm_size: "1gb"
     stdin_open: true
     tty: true
@@ -35,6 +34,8 @@ services:
     # Environment variables
     # ==========================================
     environment:
+      PLAYWRIGHT_MCP_SANDBOX: "${PLAYWRIGHT_MCP_SANDBOX:-false}"
+
       # Initialization
       PI_FORCE_INIT: ${PI_FORCE_INIT:-false}
       PI_DEFAULT_PACKAGES_ON_INIT: ${PI_DEFAULT_PACKAGES_ON_INIT:-true}
@@ -101,7 +102,7 @@ services:
 # ==========================================
 volumes:
   pi-agent-data:
-    name: pi-agent-data
+    name: ${PI_AGENT_VOLUME:-pi-agent-data}
 
   pi-tools:
-    name: pi-tools
+    name: ${PI_TOOLS_VOLUME:-pi-tools}

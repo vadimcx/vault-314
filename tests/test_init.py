@@ -43,6 +43,7 @@ class InitTests(unittest.TestCase):
         pi.write_text(
             '#!/bin/sh\n'
             'printf "%s\\n" "$*" >> "$HOME/pi-calls"\n'
+            'echo "Mock package installation output"\n'
             'if [ "$2" = "${MOCK_PI_FAIL_SOURCE:-}" ]; then exit 7; fi\n'
             'exit "${MOCK_PI_EXIT:-0}"\n'
         )
@@ -70,7 +71,7 @@ class InitTests(unittest.TestCase):
         settings.write_text('{"custom":true}\n')
         second = self.run_init()
         self.assertEqual(second.returncode, 0, second.stderr)
-        self.assertIn("skipping initialization", second.stdout)
+        self.assertIn("skipping initialization", second.stderr)
         self.assertEqual(settings.read_text(), '{"custom":true}\n')
         self.assertEqual((self.home / "pi-calls").read_text().splitlines(),
                          ["install npm:example@1"])
@@ -80,18 +81,40 @@ class InitTests(unittest.TestCase):
         self.assertEqual(settings.read_bytes(), (self.defaults / "config" / "settings.json").read_bytes())
         self.assertEqual(len((self.home / "pi-calls").read_text().splitlines()), 2)
 
+    def test_stdout_belongs_to_requested_command(self):
+        self.env["PI_FORCE_INIT"] = "false"
+        for start in ("fresh", "existing"):
+            with self.subTest(start=start):
+                result = self.run_init("/bin/echo", '{"ok":true}')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, '{"ok":true}\n')
+                self.assertIn("[pi-init]", result.stderr)
+                if start == "fresh":
+                    self.assertIn("Mock package installation output", result.stderr)
+
+    def test_invalid_first_setup_writes_nothing(self):
+        self.env["PI_FORCE_INIT"] = "false"
+        (self.defaults / "config" / "settings.json").write_text("invalid JSON")
+        result = self.run_init()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(list(self.home.iterdir()), [])
+
     def test_failed_first_initialization_is_retried(self):
         self.env["PI_FORCE_INIT"] = "false"
-        template = self.defaults / "config" / "settings.json"
-        template.write_text("invalid JSON")
+        # Fail after preflight and marker creation, while preparing tools.
+        blocked = self.home / "tools" / "bin"
+        blocked.parent.mkdir()
+        blocked.write_text("not a directory")
         first = self.run_init()
         self.assertNotEqual(first.returncode, 0)
         self.assertTrue((self.agent / ".pi-initializing").is_file())
         self.assertFalse((self.agent / ".pi-initialized").exists())
-        template.write_text('{"valid":true}\n')
+        blocked.unlink()
         second = self.run_init()
         self.assertEqual(second.returncode, 0, second.stderr)
-        self.assertEqual((self.agent / "settings.json").read_text(), '{"valid":true}\n')
+        self.assertEqual((self.agent / "settings.json").read_bytes(),
+                         (self.defaults / "config" / "settings.json").read_bytes())
         self.assertTrue((self.agent / ".pi-initialized").is_file())
         self.assertFalse((self.agent / ".pi-initializing").exists())
 
@@ -144,7 +167,7 @@ class InitTests(unittest.TestCase):
         (self.agent / "settings.json").write_text('{"personal":true}\n')
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Existing agent data detected", result.stdout)
+        self.assertIn("Existing agent data detected", result.stderr)
         self.assertEqual((self.agent / "settings.json").read_text(), '{"personal":true}\n')
         self.assertEqual([p.name for p in self.agent.iterdir()], ["settings.json"])
         self.assertFalse((self.home / "pi-calls").exists())
@@ -159,6 +182,7 @@ class InitTests(unittest.TestCase):
     def test_entrypoint_is_directly_executable(self):
         entrypoint = self.root / "pi-init"
         shutil.copyfile(SCRIPT, entrypoint)
+        shutil.copyfile(SCRIPT.with_name("pi-init.cjs"), self.root / "pi-init.cjs")
         entrypoint.chmod(0o755)
         self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         result = subprocess.run([str(entrypoint), "/bin/echo", "COMMAND_EXECUTED"],
@@ -378,7 +402,7 @@ class InitTests(unittest.TestCase):
         self.env["PI_CUSTOM_SKILLS_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Skipping custom skill installation and overwrites", result.stdout)
+        self.assertIn("Skipping custom skill installation and overwrites", result.stderr)
         self.assertEqual(list((self.agent / "skills").iterdir()), [])
         self.assertTrue((self.agent / "extensions" / "sample.ts").exists())
         self.assertTrue((self.agent / "settings.json").exists())
@@ -497,7 +521,7 @@ class InitTests(unittest.TestCase):
         self.env["PI_CUSTOM_EXTENSIONS_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Skipping custom extension installation and overwrites", result.stdout)
+        self.assertIn("Skipping custom extension installation and overwrites", result.stderr)
         self.assertFalse((self.agent / "extensions" / "sample.ts").exists())
         self.assertTrue((self.agent / "skills" / "sample" / "SKILL.md").exists())
         self.assertTrue((self.agent / "settings.json").exists())
@@ -638,7 +662,7 @@ class InitTests(unittest.TestCase):
         self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Skipping automatic installation", result.stdout)
+        self.assertIn("Skipping automatic installation", result.stderr)
         self.assertTrue((self.agent / "settings.json").exists())
         self.assertFalse((self.home / "pi-calls").exists())
 
@@ -672,13 +696,72 @@ class InitTests(unittest.TestCase):
         self.assertNotIn("COMMAND_EXECUTED", result.stdout)
         self.assertFalse(list(self.agent.rglob(".pi-copy-*.tmp")))
 
-    def test_invalid_package_source_stops_before_requested_command(self):
-        (self.defaults / "packages.txt").write_text("unsupported:example\n")
+    def test_invalid_package_list_stops_before_defaults_or_first_install(self):
+        self.agent.mkdir(parents=True)
+        settings = self.agent / "settings.json"
+        settings.write_text('{"personal":true}')
+        for invalid in ("unsupported:example", "npm:", "git:", "npm:bad name"):
+            with self.subTest(source=invalid):
+                (self.defaults / "packages.txt").write_text(f"npm:good@1\n{invalid}\n")
+                result = self.run_init()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Invalid package source", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(settings.read_text(), '{"personal":true}')
+                self.assertEqual(list(self.agent.iterdir()), [settings])
+                self.assertFalse((self.home / "pi-calls").exists())
+
+    def test_late_json_error_preserves_earlier_targets_and_retry_state(self):
+        (self.agent / "extensions").mkdir(parents=True)
+        extension = self.agent / "extensions" / "sample.ts"
+        extension.write_text("personal extension")
+        failures = self.agent / ".pi-failed-packages"
+        failures.write_text("npm:example@1\n")
+        for path in ("custom-skills/sample/bad.json", "config/settings.json"):
+            with self.subTest(path=path):
+                template = self.defaults / path
+                template.write_text("not-json-private")
+                result = self.run_init()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("not-json-private", result.stderr)
+                self.assertEqual(extension.read_text(), "personal extension")
+                self.assertEqual(failures.read_text(), "npm:example@1\n")
+                self.assertFalse((self.agent / "skills").exists())
+                self.assertFalse((self.agent / "AGENTS.md").exists())
+                self.assertFalse((self.home / "pi-calls").exists())
+                template.unlink()
+
+    def test_disabled_steps_ignore_invalid_sources(self):
+        self.env.update(PI_DEFAULT_PACKAGES_ON_INIT="false", PI_DEFAULT_MCP_ON_INIT="false")
+        (self.defaults / "packages.txt").write_text("bad source")
+        (self.defaults / "config" / "mcp.json").write_text("invalid JSON")
+        result = self.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.agent / "mcp.json").exists())
+        self.assertTrue((self.agent / "settings.json").exists())
+
+    def test_inaccessible_tools_volume_fails_before_configuration_changes(self):
+        self.agent.mkdir(parents=True)
+        settings = self.agent / "settings.json"
+        settings.write_text('{"personal":true}')
+        tools = self.home / "tools"
+        tools.mkdir(mode=0o500)
+        self.addCleanup(tools.chmod, 0o700)
+        if os.access(tools, os.W_OK):
+            self.skipTest("This user can write to read-only directories")
         result = self.run_init()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Invalid package source", result.stdout)
-        self.assertNotIn("COMMAND_EXECUTED", result.stdout)
+        self.assertIn("AGENT_UID", result.stderr)
+        self.assertEqual(settings.read_text(), '{"personal":true}')
         self.assertFalse((self.home / "pi-calls").exists())
+
+    def test_invalid_sandbox_setting_fails_before_initialization(self):
+        self.env["PLAYWRIGHT_MCP_SANDBOX"] = "invalid"
+        result = self.run_init()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid PLAYWRIGHT_MCP_SANDBOX", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse(self.agent.exists())
 
     def test_existing_symlink_is_not_modified(self):
         (self.agent / "extensions").mkdir(parents=True)

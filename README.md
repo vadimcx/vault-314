@@ -4,7 +4,7 @@ Dockerized Pi with persistent storage, selectable host folders, web search, a he
 
 ![vault-314 CLI demo](doc/msc/cli.gif)
 
-## 
+## Getting started
 
 ### Prerequisites
 
@@ -26,8 +26,6 @@ If you already cloned it, enter your existing checkout instead. Create `.env` th
 cp -n .env.example .env
 ```
 
-
-
 Edit these values in `.env` to point to existing absolute host folders:
 
 | Variable | Container path | Access |
@@ -44,7 +42,9 @@ OPENAI_API_KEY=your-openai-api-key
 
 Replace the placeholder with your key and keep `.env` private. You can also use `/login` for OAuth inside the container.
 
-For an example of how host folders map into the container, see the [workspace example](doc/documentation.md#workspace-example).
+See the [workspace example](doc/documentation.md#workspace-example). The default `agent` UID/GID is `1000:1000`. For Linux bind permissions or separate installations, configure `AGENT_UID`, `AGENT_GID`, `PI_AGENT_VOLUME` and `PI_TOOLS_VOLUME` [before building](doc/documentation.md#container-user-and-volumes).
+
+Compose drops all capabilities and prevents privilege escalation. The [Chromium sandbox](doc/documentation.md#browser-sandbox) is optional (`PLAYWRIGHT_MCP_SANDBOX=false` by default).
 
 ### Launch
 
@@ -66,7 +66,7 @@ If default package installations fail, startup continues. Retry [only the failed
 docker compose run --rm pi pi-retry-packages
 ```
 
-See [Update & Rebuild](doc/documentation.md#update--rebuild) to update Pi, packages or model catalogs and rebuild the image without losing your data.
+See [Update & Rebuild](doc/documentation.md#update--rebuild) for updates and optional reinitialization. With `PI_FORCE_INIT=true`, enabled defaults replace matching files after validation. JSON files are replaced, not merged.
 
 ## Included components
 
@@ -99,6 +99,7 @@ Also included:
 │   └── custom-skills/      # Optional custom Pi skills (empty by default)
 ├── docker/
 │   ├── init.sh             # Initialization entrypoint
+│   ├── pi-init.cjs         # Validate and apply defaults and packages
 │   └── startup.sh          # Interactive launcher
 ├── doc/
 │   ├── architecture.md     # Runtime and design details

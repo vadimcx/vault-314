@@ -7,17 +7,31 @@ ARG UBUNTU_VERSION
 ARG NODE_VERSION
 ARG UV_VERSION
 
+# Only the selected npm version is copied into the runtime image.
 FROM node:${NODE_VERSION} AS node-runtime
+ARG NPM_VERSION
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g --prefix /opt/npm --ignore-scripts --no-fund "npm@${NPM_VERSION}"
+
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-runtime
 FROM ubuntu:${UBUNTU_VERSION}
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG TARGETARCH
 
 # ==========================================
 # System dependencies
 # ==========================================
-RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends \
+# Keep downloaded archives in BuildKit, not in the final image. Restore the
+# base image's APT cleanup policy after Playwright installs its dependencies.
+RUN --mount=type=cache,id=vault-apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=cache,id=vault-apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=locked \
+    set -eu; \
+    if [ -f /etc/apt/apt.conf.d/docker-clean ]; then \
+        mv /etc/apt/apt.conf.d/docker-clean /tmp/docker-clean; \
+    fi; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
     curl \
@@ -42,21 +56,11 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
 # ==========================================
 # Node.js and npm
 # ==========================================
-COPY --from=node-runtime \
-    /usr/local/bin/node \
-    /usr/local/bin/node
-
-COPY --from=node-runtime \
-    /usr/local/lib/node_modules/npm/ \
-    /usr/local/lib/node_modules/npm/
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /opt/npm/lib/node_modules/npm/ /usr/local/lib/node_modules/npm/
 
 RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
-
-ARG NPM_VERSION
-
-RUN --mount=type=cache,target=/root/.npm \
-    npm install -g --ignore-scripts --no-fund "npm@${NPM_VERSION}"
 
 # ==========================================
 # Microsoft Playwright MCP
@@ -69,60 +73,55 @@ RUN --mount=type=cache,target=/root/.npm \
 # ==========================================
 # Headless Chromium
 # ==========================================
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
-    PLAYWRIGHT_MCP_HEADLESS=true \
-    PLAYWRIGHT_MCP_BROWSER=chromium
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 
 # Resolve the Playwright version used by MCP
 # rather than installing an independent version.
-RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,id=vault-apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=cache,id=vault-apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=locked \
     set -eu; \
     playwright_cli="$(node -p \
         'require("node:path").join(require("node:path").dirname(require("node:module").createRequire(process.argv[1]).resolve("playwright/package.json")), "cli.js")' \
         "$(npm root -g)/@playwright/mcp/package.json")"; \
     node "$playwright_cli" install --with-deps --no-shell chromium; \
-    chmod -R a+rX /opt/ms-playwright
+    chmod -R a+rX /opt/ms-playwright; \
+    if [ -f /tmp/docker-clean ]; then \
+        mv /tmp/docker-clean /etc/apt/apt.conf.d/docker-clean; \
+    fi
 
 # Keep frequent tool updates downstream of the browser download.
-COPY --from=uv-runtime /uv /uvx /usr/local/bin/
-
 ARG PI_VERSION
 
 RUN --mount=type=cache,target=/root/.npm \
     npm install -g --ignore-scripts --no-fund "@earendil-works/pi-coding-agent@${PI_VERSION}"
 
+COPY --from=uv-runtime /uv /uvx /usr/local/bin/
+
 # ==========================================
 # Non-root user and directories
 # ==========================================
-# Reuse UID/GID 1000 when the base image
-# already provides them. Keep the pi group and home path for compatibility.
+ARG AGENT_UID=1000
+ARG AGENT_GID=1000
+
+# Reuse Ubuntu's default account if necessary, never a system account.
 RUN set -eu; \
-    if getent passwd agent >/dev/null && [ "$(id -u agent)" != 1000 ]; then \
-        echo "Cannot initialize agent: username agent already has a different UID." >&2; \
-        exit 1; \
-    fi; \
-    if getent group pi >/dev/null; then \
-        if [ "$(getent group pi | cut -d: -f3)" != 1000 ]; then \
-            echo "Cannot initialize agent: group pi already has a different GID." >&2; \
-            exit 1; \
-        fi; \
-    elif getent group 1000 >/dev/null; then \
-        groupmod -n pi "$(getent group 1000 | cut -d: -f1)"; \
-    else \
-        groupadd -g 1000 pi; \
-    fi; \
-    if getent passwd 1000 >/dev/null; then \
-        existing_user="$(getent passwd 1000 | cut -d: -f1)"; \
-        if [ "$existing_user" != agent ]; then \
-            usermod -l agent "$existing_user"; \
-        fi; \
-        if [ "$(getent passwd agent | cut -d: -f6)" != /home/pi ]; then \
-            usermod -d /home/pi -m agent; \
-        fi; \
-        usermod -g pi -s /bin/bash agent; \
-    else \
-        useradd -m -u 1000 -g pi -d /home/pi -s /bin/bash agent; \
-    fi; \
+    for value in "$AGENT_UID" "$AGENT_GID"; do \
+        case "$value" in ''|0*|*[!0-9]*) echo 'Expected positive decimal AGENT_UID and AGENT_GID.' >&2; exit 1;; esac; \
+        [ "$value" -le 2147483647 ] || { echo 'UID/GID out of range.' >&2; exit 1; }; \
+    done; \
+    case "$(getent group "$AGENT_GID" | cut -d: -f1)" in \
+        '') groupadd -g "$AGENT_GID" pi ;; \
+        ubuntu) groupmod -n pi ubuntu ;; \
+        pi) ;; \
+        *) echo "AGENT_GID $AGENT_GID is already in use." >&2; exit 1 ;; \
+    esac; \
+    case "$(getent passwd "$AGENT_UID" | cut -d: -f1)" in \
+        '') useradd -l -m -u "$AGENT_UID" -g pi -d /home/pi -s /bin/bash agent ;; \
+        ubuntu) usermod -l agent -g pi -d /home/pi -m -s /bin/bash ubuntu ;; \
+        agent) usermod -g pi -d /home/pi -m -s /bin/bash agent ;; \
+        *) echo "AGENT_UID $AGENT_UID is already in use." >&2; exit 1 ;; \
+    esac; \
+    [ "$(id -u agent)" = "$AGENT_UID" ] && [ "$(id -g agent)" = "$AGENT_GID" ] || exit 1; \
     mkdir -p \
         /home/pi/.pi/agent \
         /home/pi/tools/bin \
@@ -171,29 +170,16 @@ RUN set -eu; \
             exit 1; \
         }; \
     done; \
-    git --version; \
-    gh --version; \
-    rg --version; \
-    fd --version; \
-    jq --version; \
-    file --version; \
-    curl --version; \
-    python3 --version; \
-    uv --version; \
-    uvx --version; \
-    gcc --version; \
-    pkg-config --version; \
+    for cli in git gh rg fd jq file curl python3 uv uvx gcc pkg-config ps xz node npm pi; do \
+        "$cli" --version; \
+    done; \
     pdftotext -v; \
-    ps --version; \
-    xz --version; \
-    node --version; \
-    npm --version; \
-    pi --version; \
     playwright-mcp --help >/dev/null
 
 # Copy frequently edited files last so they don't invalidate tool checks.
 USER root
 COPY docker/init.sh /usr/local/bin/pi-init
+COPY docker/pi-init.cjs /usr/local/bin/pi-init.cjs
 COPY docker/startup.sh /usr/local/bin/pi-startup
 RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/pi-startup \
     && chmod +x /usr/local/bin/pi-init /usr/local/bin/pi-startup

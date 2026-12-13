@@ -20,7 +20,7 @@ HOST_READONLY=/home/alex/reference
 
 Inside the container, `/home/alex/projects/MyProject` is available as `/workdir/MyProject`. Select `MyProject` in the start menu to work on it. Changes there affect the host files. Replace the example paths with your own.
 
-Keep read-only folders outside writable mounts. The container runs as `agent` with UID/GID `1000` and home directory `/home/pi`.
+Keep read-only folders outside writable mounts.
 
 To use an API key, set the variable for your provider in the same `.env` file (see [`.env.example`](../.env.example)). For example, for OpenAI:
 
@@ -29,6 +29,24 @@ OPENAI_API_KEY=your-openai-api-key
 ```
 
 Replace the placeholder with your key and keep `.env` private. You can also use `/login` for OAuth inside the container.
+
+## Container user and volumes
+
+The image runs as `agent` (group `pi`, home `/home/pi`). `AGENT_UID` and `AGENT_GID` default to `1000`. On Linux, set them in `.env` to match `id -u` and `id -g` **before the first build** if bind mounts require it. Use positive IDs not reserved by other accounts. Changing IDs requires a rebuild and does not change ownership of existing volumes or host files.
+
+For an independent installation, choose a unique project name and two distinct volume names in `.env`:
+
+```dotenv
+COMPOSE_PROJECT_NAME=vault-314-work
+PI_AGENT_VOLUME=work-agent-data
+PI_TOOLS_VOLUME=work-tools
+```
+
+The project name separates image tags, not volumes. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
+
+## Browser sandbox
+
+Compose drops all Linux capabilities and sets `no-new-privileges`. Chromium's own sandbox is separate and defaults to off for Docker compatibility. Set `PLAYWRIGHT_MCP_SANDBOX=true` in `.env` and start a new container to enable it. If the host or Docker policy blocks sandboxing, Chromium will fail to launch rather than silently disable it. Only browse trusted sites without the sandbox.
 
 ## Launch
 
@@ -45,7 +63,7 @@ docker compose run --rm pi
 | `docker compose run --rm pi` | Open the start menu |
 | `docker compose run --build --rm pi` | Rebuild the image and open the start menu (e.g. after editing `docker/startup.sh`) |
 | `docker compose run --rm pi bash` | Open a shell |
-| `docker compose run --rm pi pi --version` | Show Pi version |
+| `docker compose run --rm -T pi pi --version` | Print just the Pi version on stdout; initialization logs go to stderr |
 | `docker compose run --rm pi pi-retry-packages` | Retry failed default packages without copying bundled files |
 | `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
 
@@ -77,7 +95,7 @@ docker compose build --pull
 docker compose run --rm pi
 ```
 
-Rebuild after editing `Dockerfile`, `docker/` or `pi-defaults/` too. `--pull` refreshes base images, not pinned versions. Add `--no-cache` to rerun all build steps.
+Also rebuild after changing `AGENT_UID`, `AGENT_GID`, `Dockerfile`, `docker/` or `pi-defaults/`. `--pull` refreshes base images, not pinned versions. Add `--no-cache` to rerun all build steps.
 
 Rebuilding preserves both volumes and does not reapply bundled defaults. **Never use `docker compose down -v` for updates:** it deletes both volumes.
 
@@ -101,6 +119,7 @@ Keep `PI_FORCE_INIT=false` in `.env` to avoid overwriting files on every start.
 | `PI_DEFAULT_MODELS_ON_INIT` | Copy `pi-defaults/config/models.json` |
 | `PI_DEFAULT_SETTINGS_ON_INIT` | Copy `pi-defaults/config/settings.json` before package installation |
 
+- Initialization checks enabled JSON templates and package declarations before copying files or installing packages. Invalid input stops the operation. Later I/O errors can still leave partial changes.
 - Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
 - Removing a bundled file does not delete its copy in the volume. Missing copies are restored on the next enabled initialization.
 - Copying `settings.json` replaces package registrations. Package installs can also edit it.
@@ -118,13 +137,13 @@ This command skips all template copies even if `PI_FORCE_INIT=true`. It retries 
 
 ## Persistence and access
 
-| Volume | Container path | Contents |
+| Default volume | Container path | Contents |
 |---|---|---|
 | `pi-agent-data` | `/home/pi/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
 | `pi-tools` | `/home/pi/tools` | Tools, dependencies, browser profiles |
 
 - Pi can install tools and dependencies in the volumes for use across restarts.
-- Volume names are shared across checkouts on the same Docker daemon; do not run instances in parallel.
+- Default volume names are shared across checkouts on the same Docker daemon. Do not run containers using the same volumes in parallel.
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
 - Shared files are mounted at `/exchange` and read-only references at `/readonly`.
 - Host MCP servers may be reachable through `host.docker.internal`; Playwright and Chromium run inside the container.
