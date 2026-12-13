@@ -44,10 +44,6 @@ PI_TOOLS_VOLUME=work-tools
 
 The project name separates image tags, not volumes. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
 
-## Browser sandbox
-
-Compose drops all Linux capabilities and sets `no-new-privileges`. Chromium's own sandbox is separate and defaults to off for Docker compatibility. Set `PLAYWRIGHT_MCP_SANDBOX=true` in `.env` and start a new container to enable it. If the host or Docker policy blocks sandboxing, Chromium will fail to launch rather than silently disable it. Only browse trusted sites without the sandbox.
-
 ## Launch
 
 Validate the Compose configuration, build the image, and start Pi:
@@ -146,5 +142,6 @@ This command skips all template copies even if `PI_FORCE_INIT=true`. It retries 
 - Default volume names are shared across checkouts on the same Docker daemon. Do not run containers using the same volumes in parallel.
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
 - Shared files are mounted at `/exchange` and read-only references at `/readonly`.
-- Host MCP servers may be reachable through `host.docker.internal`; Playwright and Chromium run inside the container.
+- Compose drops all Linux capabilities and sets `no-new-privileges`. Playwright and Chromium run inside the same container as Pi. Only browse trusted sites.
+- Host MCP servers may be reachable through `host.docker.internal`.
 - Root `AGENTS.md` governs this repository; `pi-defaults/config/AGENTS.md` provides global Pi instructions.

@@ -34,8 +34,6 @@ services:
     # Environment variables
     # ==========================================
     environment:
-      PLAYWRIGHT_MCP_SANDBOX: "${PLAYWRIGHT_MCP_SANDBOX:-false}"
-
       # Initialization
       PI_FORCE_INIT: ${PI_FORCE_INIT:-false}
       PI_DEFAULT_PACKAGES_ON_INIT: ${PI_DEFAULT_PACKAGES_ON_INIT:-true}

@@ -44,7 +44,7 @@ Replace the placeholder with your key and keep `.env` private. You can also use 
 
 See the [workspace example](doc/documentation.md#workspace-example). The default `agent` UID/GID is `1000:1000`. For Linux bind permissions or separate installations, configure `AGENT_UID`, `AGENT_GID`, `PI_AGENT_VOLUME` and `PI_TOOLS_VOLUME` [before building](doc/documentation.md#container-user-and-volumes).
 
-Compose drops all capabilities and prevents privilege escalation. The [Chromium sandbox](doc/documentation.md#browser-sandbox) is optional (`PLAYWRIGHT_MCP_SANDBOX=false` by default).
+Compose drops all Linux capabilities and sets `no-new-privileges`.
 
 ### Launch
 

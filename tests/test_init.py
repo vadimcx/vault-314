@@ -755,14 +755,6 @@ class InitTests(unittest.TestCase):
         self.assertEqual(settings.read_text(), '{"personal":true}')
         self.assertFalse((self.home / "pi-calls").exists())
 
-    def test_invalid_sandbox_setting_fails_before_initialization(self):
-        self.env["PLAYWRIGHT_MCP_SANDBOX"] = "invalid"
-        result = self.run_init()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Invalid PLAYWRIGHT_MCP_SANDBOX", result.stderr)
-        self.assertEqual(result.stdout, "")
-        self.assertFalse(self.agent.exists())
-
     def test_existing_symlink_is_not_modified(self):
         (self.agent / "extensions").mkdir(parents=True)
         external = self.root / "external"

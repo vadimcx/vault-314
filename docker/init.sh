@@ -24,7 +24,6 @@ validate_boolean PI_DEFAULT_MCP_ON_INIT "${PI_DEFAULT_MCP_ON_INIT:-true}"
 validate_boolean PI_DEFAULT_MODELS_ON_INIT "${PI_DEFAULT_MODELS_ON_INIT:-true}"
 validate_boolean PI_DEFAULT_SETTINGS_ON_INIT "${PI_DEFAULT_SETTINGS_ON_INIT:-true}"
 validate_boolean PI_FORCE_INIT "$FORCE_INIT"
-validate_boolean PLAYWRIGHT_MCP_SANDBOX "${PLAYWRIGHT_MCP_SANDBOX:-false}"
 
 # Never change ownership of mounted data at runtime.
 for dir in "$AGENT_DIR" "$TOOLS_DIR"; do
