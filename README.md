@@ -79,7 +79,7 @@ The packages in [`pi-defaults/packages.txt`](pi-defaults/packages.txt) are insta
 Also included:
 
 - [Playwright MCP](https://github.com/microsoft/playwright-mcp) and headless Chromium for browser access.
-- Custom [`pi-info.ts`](pi-defaults/custom-extensions/pi-info.ts) extension for the startup header.
+- Custom [`pi-info.ts`](pi-defaults/custom-extensions/pi-info.ts) extension for the startup header and MCP footer. Use `/mcp` for live connection status.
 - [`pi-defaults/config/AGENTS.md`](pi-defaults/config/AGENTS.md), providing the agent with global instructions.
 
 ## Repository structure
