@@ -72,7 +72,6 @@ See [Update & Rebuild](doc/documentation.md#update--rebuild) for updates and opt
 
 The packages in [`pi-defaults/packages.txt`](pi-defaults/packages.txt) are installed by default:
 
-- [pi-mcp-adapter](https://www.npmjs.com/package/pi-mcp-adapter) — connects MCP tools.
 - [pi-web-access](https://www.npmjs.com/package/pi-web-access) — web search and page access.
 - [pi-subagents](https://www.npmjs.com/package/pi-subagents) — delegates work to subagents.
 - [rpiv-ask-user-question](https://www.npmjs.com/package/@juicesharp/rpiv-ask-user-question) — structured questions for the user.

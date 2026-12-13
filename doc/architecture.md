@@ -13,6 +13,7 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 | `pi-init` | Validates switches and volume access, invokes `pi-init.cjs` only for initialization or package retries, then executes the requested command |
 | `pi-startup` | Lists direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
 | Pi packages | Provide additional extensions, skills and other features declared in `pi-defaults/packages.txt` |
+| Pi built-in MCP | Connects the servers in `~/.pi/agent/mcp.json`; no MCP package is installed |
 | Playwright MCP | Runs headless Chromium with a persistent browser profile |
 
 BuildKit caches APT indexes, archives and npm downloads outside the image. The Node stage supplies only the selected npm version. Pi, uv and the user account follow the Chromium layer so their updates reuse the browser download.
