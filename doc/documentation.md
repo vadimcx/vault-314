@@ -46,6 +46,7 @@ docker compose run --rm pi
 | `docker compose run --build --rm pi` | Rebuild the image and open the start menu (e.g. after editing `docker/startup.sh`) |
 | `docker compose run --rm pi bash` | Open a shell |
 | `docker compose run --rm pi pi --version` | Show Pi version |
+| `docker compose run --rm pi pi-retry-packages` | Retry failed default packages without copying bundled files |
 | `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
 
 ## Start menu
@@ -63,7 +64,7 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
 
 ## How to update
 
-- This checkout pins Pi to `1.7.0` in `.env.example`. To upgrade an existing checkout, set `PI_VERSION=1.7.0` in `.env`. Rebuild after changing image versions or bundled files:
+- To upgrade Pi, copy the `PI_VERSION` value from [`.env.example`](../.env.example) into your local `.env`. Rebuild after changing image versions or bundled files:
 
   ```bash
   docker compose build --pull
@@ -93,8 +94,19 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
 
 - Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
 - Removed source files stay in the volume; missing copies return on the next enabled initialization. To retire a previously bundled skill on an existing installation, rebuild the image and remove that skill's directory from `~/.pi/agent/skills/` only.
-- Copying `settings.json` replaces package registrations. Package installs can also edit it. Failed package installations warn and continue; rerun initialization to retry.
+- Copying `settings.json` replaces package registrations. Package installs can also edit it.
+- An interrupted first setup retries automatically. A failed update on existing data or an older, empty `.pi-initializing` marker requires an explicit `PI_FORCE_INIT=true` after reviewing the overwrite switches.
 - **Never use `docker compose down -v` for upgrades:** it deletes the persistent volumes. A Node.js major upgrade may require reinstalling persistent native dependencies.
+
+### Retry failed packages
+
+Package installation failures do not block startup. Normal launches show a reminder without trying the network again. To retry:
+
+```bash
+docker compose run --rm pi pi-retry-packages
+```
+
+This command skips all template copies even if `PI_FORCE_INIT=true`. It retries only failed sources still listed at the same version in the image, drops obsolete entries and returns a nonzero exit code if any retry fails. It does not install new or changed declarations. Failures from older images that did not record them cannot be retried this way.
 
 ## Persistence and access
 

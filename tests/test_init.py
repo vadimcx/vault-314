@@ -43,6 +43,7 @@ class InitTests(unittest.TestCase):
         pi.write_text(
             '#!/bin/sh\n'
             'printf "%s\\n" "$*" >> "$HOME/pi-calls"\n'
+            'if [ "$2" = "${MOCK_PI_FAIL_SOURCE:-}" ]; then exit 7; fi\n'
             'exit "${MOCK_PI_EXIT:-0}"\n'
         )
         pi.chmod(0o755)
@@ -55,8 +56,9 @@ class InitTests(unittest.TestCase):
                     "PI_CUSTOM_SKILLS_ON_INIT": "true",
                     **{flag: "true" for flag in DEFAULT_FILE_SWITCHES.values()}}
 
-    def run_init(self):
-        return subprocess.run(["/bin/sh", str(SCRIPT), "/bin/echo", "COMMAND_EXECUTED"],
+    def run_init(self, *command):
+        command = command or ("/bin/echo", "COMMAND_EXECUTED")
+        return subprocess.run(["/bin/sh", str(SCRIPT), *command],
                               env=self.env, text=True, capture_output=True, timeout=15)
 
     def test_initialization_runs_once_on_new_volume(self):
@@ -92,6 +94,49 @@ class InitTests(unittest.TestCase):
         self.assertEqual((self.agent / "settings.json").read_text(), '{"valid":true}\n')
         self.assertTrue((self.agent / ".pi-initialized").is_file())
         self.assertFalse((self.agent / ".pi-initializing").exists())
+
+    def test_failed_forced_update_never_turns_restored_data_into_first_setup(self):
+        self.agent.mkdir(parents=True)
+        settings = self.agent / "settings.json"
+        settings.write_text('{"personal":true}\n')
+        for marked in (False, True):
+            with self.subTest(marked=marked):
+                if marked:
+                    (self.agent / ".pi-initialized").touch()
+                self.env.update(PI_FORCE_INIT="true", PI_DEFAULT_SETTINGS_ON_INIT="false")
+                (self.defaults / "packages.txt").write_text("invalid:source\n")
+                failed = self.run_init()
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertFalse((self.agent / ".pi-initializing").exists())
+                self.assertFalse(list(self.agent.glob(".pi-failed-packages.*")))
+
+                self.env.update(PI_FORCE_INIT="false", PI_DEFAULT_SETTINGS_ON_INIT="true")
+                (self.defaults / "packages.txt").write_text("npm:example@1\n")
+                normal = self.run_init()
+                self.assertEqual(normal.returncode, 0, normal.stderr)
+                self.assertIn("COMMAND_EXECUTED", normal.stdout)
+                self.assertEqual(settings.read_text(), '{"personal":true}\n')
+                self.assertFalse((self.home / "pi-calls").exists())
+
+    def test_legacy_or_symlink_pending_marker_does_not_authorize_overwrites(self):
+        self.env["PI_FORCE_INIT"] = "false"
+        self.agent.mkdir(parents=True)
+        settings = self.agent / "settings.json"
+        settings.write_text('{"personal":true}\n')
+        pending = self.agent / ".pi-initializing"
+        pending.touch()
+        for symlink in (False, True):
+            with self.subTest(symlink=symlink):
+                if symlink:
+                    external = self.root / "external-marker"
+                    external.write_text("first-setup\n")
+                    pending.unlink()
+                    pending.symlink_to(external)
+                result = self.run_init()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(settings.read_text(), '{"personal":true}\n')
+                self.assertFalse((self.agent / ".pi-initialized").exists())
+                self.assertFalse((self.home / "pi-calls").exists())
 
     def test_existing_unmarked_volume_is_not_modified(self):
         self.env["PI_FORCE_INIT"] = "false"
@@ -520,6 +565,74 @@ class InitTests(unittest.TestCase):
         self.assertIn("COMMAND_EXECUTED", result.stdout)
         self.assertEqual((self.home / "pi-calls").read_text().splitlines(),
                          ["install npm:example@1", "install npm:other@1"])
+
+    def test_failed_packages_warn_on_restart_and_retry_without_recopying_defaults(self):
+        self.env.update(PI_FORCE_INIT="false", MOCK_PI_FAIL_SOURCE="npm:other@1")
+        (self.defaults / "packages.txt").write_text("npm:example@1\n npm:other@1 \r\n")
+        first = self.run_init()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("pi-retry-packages", first.stderr)
+        failures = self.agent / ".pi-failed-packages"
+        self.assertEqual(failures.read_text(), "npm:other@1\n")
+        self.assertEqual(failures.stat().st_mode & 0o777, 0o600)
+        settings = self.agent / "settings.json"
+        settings.write_text('{"personal":true}\n')
+        (self.agent / "AGENTS.md").write_text("My instructions\n")
+        calls = self.home / "pi-calls"
+        calls.write_text("")
+
+        normal = self.run_init()
+        self.assertEqual(normal.returncode, 0, normal.stderr)
+        self.assertIn("pi-retry-packages", normal.stderr)
+        self.assertEqual(calls.read_text(), "")
+
+        self.env.update(PI_FORCE_INIT="true", PI_DEFAULT_PACKAGES_ON_INIT="false")
+        del self.env["MOCK_PI_FAIL_SOURCE"]
+        retry = self.run_init("pi-retry-packages")
+        self.assertEqual(retry.returncode, 0, retry.stderr)
+        self.assertEqual(calls.read_text(), "install npm:other@1\n")
+        self.assertFalse(failures.exists())
+        self.assertEqual(settings.read_text(), '{"personal":true}\n')
+        self.assertEqual((self.agent / "AGENTS.md").read_text(), "My instructions\n")
+
+    def test_retry_uses_only_current_declarations_and_keeps_remaining_failures(self):
+        self.env["MOCK_PI_EXIT"] = "7"
+        manifest = self.defaults / "packages.txt"
+        manifest.write_text("npm:example@1\nnpm:other@1\ngit:github.com/example/tools\n")
+        self.assertEqual(self.run_init().returncode, 0)
+        failures = self.agent / ".pi-failed-packages"
+        with failures.open("a") as f:
+            f.write("npm:undeclared@1\n")
+        manifest.write_text("npm:example@2\nnpm:other@1\ngit:github.com/example/tools\n")
+        calls = self.home / "pi-calls"
+        calls.write_text("")
+        self.env.update(MOCK_PI_EXIT="0", MOCK_PI_FAIL_SOURCE="npm:other@1")
+        retry = self.run_init("pi-retry-packages")
+        self.assertNotEqual(retry.returncode, 0)
+        self.assertEqual(calls.read_text().splitlines(),
+                         ["install npm:other@1", "install git:github.com/example/tools"])
+        self.assertEqual(failures.read_text(), "npm:other@1\n")
+        del self.env["MOCK_PI_FAIL_SOURCE"]
+        self.assertEqual(self.run_init().returncode, 0)
+        self.assertFalse(failures.exists())
+
+    def test_retry_without_failures_does_not_initialize_an_empty_volume(self):
+        result = self.run_init("pi-retry-packages")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.agent.exists())
+        self.assertFalse((self.home / "pi-calls").exists())
+
+    def test_retry_rejects_symlink_without_modifying_target(self):
+        self.agent.mkdir(parents=True)
+        external = self.root / "external-list"
+        external.write_text("npm:example@1\n")
+        failures = self.agent / ".pi-failed-packages"
+        failures.symlink_to(external)
+        result = self.run_init("pi-retry-packages")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(failures.is_symlink())
+        self.assertEqual(external.read_text(), "npm:example@1\n")
+        self.assertFalse((self.home / "pi-calls").exists())
 
     def test_package_installation_can_be_disabled(self):
         self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"

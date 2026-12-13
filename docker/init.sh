@@ -15,6 +15,8 @@ INSTALL_DEFAULT_SETTINGS="${PI_DEFAULT_SETTINGS_ON_INIT:-true}"
 FORCE_INIT="${PI_FORCE_INIT:-false}"
 INIT_MARKER="$AGENT_DIR/.pi-initialized"
 INIT_PENDING="$AGENT_DIR/.pi-initializing"
+PACKAGE_FILE="$DEFAULTS_DIR/packages.txt"
+FAILED_PACKAGES="$AGENT_DIR/.pi-failed-packages"
 
 validate_boolean() {
     case "$2" in
@@ -36,23 +38,85 @@ log() {
     printf '[pi-init] %s\n' "$*"
 }
 
-# Existing data without a marker may come from an older installation. Never
-# overwrite it automatically; an explicit update can initialize it later.
-if [ "$FORCE_INIT" = false ] && [ -d "$AGENT_DIR" ]; then
-    if [ -e "$INIT_MARKER" ] || [ -L "$INIT_MARKER" ]; then
+warn_failed_packages() {
+    printf '%s\n' '[pi-init] Some default packages failed. Retry with: docker compose run --rm pi pi-retry-packages' >&2
+}
+
+# Retry only exact sources still declared in the image. Never pass a source
+# from the writable failure list directly to Pi.
+install_packages() (
+    mode=$1
+    if [ -L "$FAILED_PACKAGES" ] || { [ -e "$FAILED_PACKAGES" ] && [ ! -f "$FAILED_PACKAGES" ]; }; then
+        log "Invalid package retry file: $FAILED_PACKAGES" >&2
+        exit 1
+    fi
+    if [ "$mode" = retry ] && [ ! -s "$FAILED_PACKAGES" ]; then
+        log "No failed default packages to retry."
+        exit 0
+    fi
+
+    failures=$(mktemp "$AGENT_DIR/.pi-failed-packages.XXXXXXXX")
+    trap 'rm -f -- "$failures"' EXIT
+    while IFS= read -r line || [ -n "$line" ]; do
+        line=$(printf '%s' "$line" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        case "$line" in
+            ""|\#*) continue ;;
+            npm:*|git:*) ;;
+            *) log "Invalid package source: $line"; exit 1 ;;
+        esac
+
+        if [ "$mode" = retry ]; then
+            grep -Fxq -e "$line" "$FAILED_PACKAGES" || {
+                [ "$?" -eq 1 ] && continue
+                exit 1
+            }
+        fi
+        log "Installing or updating package: $line"
+        if pi install "$line" </dev/null; then
+            continue
+        else
+            status=$?
+            printf '%s\n' "$line" >> "$failures"
+            printf '[pi-init] Warning: failed to install or update %s (exit %s)\n' "$line" "$status" >&2
+        fi
+    done < "$PACKAGE_FILE"
+
+    if [ -s "$failures" ]; then
+        mv -fT -- "$failures" "$FAILED_PACKAGES"
+        warn_failed_packages
+        if [ "$mode" = retry ]; then exit 1; fi
+    else
+        rm -f -- "$FAILED_PACKAGES"
+    fi
+)
+
+# A package-only retry must never apply templates, even with PI_FORCE_INIT.
+if [ "${1:-}" = pi-retry-packages ]; then
+    install_packages retry
+    exit 0
+fi
+
+mkdir -p "$AGENT_DIR"
+# Older empty pending markers could also represent failed forced updates.
+# Only a setup known to have started on an empty volume may retry automatically.
+if [ -e "$INIT_MARKER" ] || [ -L "$INIT_MARKER" ]; then
+    if [ "$FORCE_INIT" = false ]; then
         log "Existing installation detected; skipping initialization."
+        if [ ! -L "$FAILED_PACKAGES" ] && [ -s "$FAILED_PACKAGES" ]; then
+            warn_failed_packages
+        fi
         exec "$@"
     fi
-    if [ ! -f "$INIT_PENDING" ] && [ -n "$(find "$AGENT_DIR" -mindepth 1 -print -quit)" ]; then
+elif [ ! -L "$INIT_PENDING" ] && [ -f "$INIT_PENDING" ] && grep -Fxq first-setup "$INIT_PENDING"; then
+    log "Retrying incomplete first initialization."
+else
+    existing=$(find "$AGENT_DIR" -mindepth 1 -print -quit)
+    if [ -z "$existing" ]; then
+        (umask 077; printf '%s\n' first-setup > "$INIT_PENDING")
+    elif [ "$FORCE_INIT" = false ]; then
         log "Existing agent data detected; skipping initialization. Use PI_FORCE_INIT=true to update explicitly."
         exec "$@"
     fi
-fi
-
-# Mark an unfinished first setup so a failed initialization can be retried.
-mkdir -p "$AGENT_DIR"
-if [ ! -e "$INIT_PENDING" ] && [ ! -L "$INIT_PENDING" ]; then
-    (umask 077; : > "$INIT_PENDING")
 fi
 
 # Persistent directories
@@ -201,43 +265,10 @@ install_default_file mcp.json "$INSTALL_DEFAULT_MCP"
 install_default_file models.json "$INSTALL_DEFAULT_MODELS"
 install_default_file settings.json "$INSTALL_DEFAULT_SETTINGS"
 
-# Default packages
-PACKAGE_FILE="$DEFAULTS_DIR/packages.txt"
-
 if [ "$INSTALL_DEFAULT_PACKAGES" = false ]; then
     log "Skipping automatic installation and updates of default Pi packages."
 elif [ -f "$PACKAGE_FILE" ]; then
-    log "Installing or updating declared external Pi packages..."
-
-    while IFS= read -r line || [ -n "$line" ]; do
-
-        # Trim whitespace and CRLF.
-        line=$(printf '%s' "$line" |
-            tr -d '\r' |
-            sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-
-        case "$line" in
-            ""|\#*) continue ;;
-        esac
-
-        case "$line" in
-            npm:*|git:*) ;;
-            *)
-                log "Invalid package source: $line"
-                exit 1
-                ;;
-        esac
-
-        # Refresh declared sources, including already configured packages.
-        log "Installing or updating package: $line"
-        if pi install "$line"; then
-            :
-        else
-            status=$?
-            printf '[pi-init] Warning: failed to install or update %s (exit %s); continuing startup.\n' "$line" "$status" >&2
-        fi
-
-    done < "$PACKAGE_FILE"
+    install_packages all
 fi
 
 # Record completion only after all required initialization steps have succeeded.

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 
 # ==========================================
 # Base image versions
@@ -15,7 +16,8 @@ ARG DEBIAN_FRONTEND=noninteractive
 # ==========================================
 # System dependencies
 # ==========================================
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
     curl \
@@ -36,13 +38,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     xz-utils \
     zip \
-    && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
-    && rm -rf /var/lib/apt/lists/*
-
-# ==========================================
-# Python package and tool management
-# ==========================================
-COPY --from=uv-runtime /uv /uvx /usr/local/bin/
+    && ln -sf /usr/bin/fdfind /usr/local/bin/fd
 
 # ==========================================
 # Node.js and npm
@@ -60,30 +56,16 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 
 ARG NPM_VERSION
 
-RUN npm install -g --ignore-scripts \
-    --cache /tmp/npm-cache \
-    "npm@${NPM_VERSION}" \
-    && rm -rf /tmp/npm-cache
-
-# ==========================================
-# Pi Coding Agent
-# ==========================================
-ARG PI_VERSION
-
-RUN npm install -g --ignore-scripts \
-    --cache /tmp/npm-cache \
-    "@earendil-works/pi-coding-agent@${PI_VERSION}" \
-    && rm -rf /tmp/npm-cache
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g --ignore-scripts --no-fund "npm@${NPM_VERSION}"
 
 # ==========================================
 # Microsoft Playwright MCP
 # ==========================================
 ARG PLAYWRIGHT_MCP_VERSION
 
-RUN npm install -g --ignore-scripts \
-    --cache /tmp/npm-cache \
-    "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
-    && rm -rf /tmp/npm-cache
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g --ignore-scripts --no-fund "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}"
 
 # ==========================================
 # Headless Chromium
@@ -94,13 +76,21 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
 
 # Resolve the Playwright version used by MCP
 # rather than installing an independent version.
-RUN set -eu; \
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    set -eu; \
     playwright_cli="$(node -p \
         'require("node:path").join(require("node:path").dirname(require("node:module").createRequire(process.argv[1]).resolve("playwright/package.json")), "cli.js")' \
         "$(npm root -g)/@playwright/mcp/package.json")"; \
-    node "$playwright_cli" install --with-deps chromium; \
-    chmod -R a+rX /opt/ms-playwright; \
-    rm -rf /var/lib/apt/lists/*
+    node "$playwright_cli" install --with-deps --no-shell chromium; \
+    chmod -R a+rX /opt/ms-playwright
+
+# Keep frequent tool updates downstream of the browser download.
+COPY --from=uv-runtime /uv /uvx /usr/local/bin/
+
+ARG PI_VERSION
+
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g --ignore-scripts --no-fund "@earendil-works/pi-coding-agent@${PI_VERSION}"
 
 # ==========================================
 # Non-root user and directories
@@ -159,29 +149,6 @@ ENV HOME=/home/pi \
 
 WORKDIR /workdir
 
-# ==========================================
-# Bundled Pi defaults
-# ==========================================
-# Defaults are installed by pi-init according
-# to their per-file switches.
-COPY pi-defaults/ /opt/pi-defaults/
-
-# ==========================================
-# Initialization and interactive launcher
-# ==========================================
-COPY docker/init.sh /usr/local/bin/pi-init
-COPY docker/startup.sh /usr/local/bin/pi-startup
-
-RUN sed -i 's/\r$//' \
-        /usr/local/bin/pi-init \
-        /usr/local/bin/pi-startup \
-    && chmod +x \
-        /usr/local/bin/pi-init \
-        /usr/local/bin/pi-startup
-
-# ==========================================
-# Non-root runtime
-# ==========================================
 USER pi
 
 # ==========================================
@@ -227,5 +194,14 @@ RUN set -eu; \
     pi --version; \
     playwright-mcp --help >/dev/null
 
+# Copy frequently edited files last so they don't invalidate tool checks.
+USER root
+COPY docker/init.sh /usr/local/bin/pi-init
+COPY docker/startup.sh /usr/local/bin/pi-startup
+RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/pi-startup \
+    && chmod +x /usr/local/bin/pi-init /usr/local/bin/pi-startup
+COPY pi-defaults/ /opt/pi-defaults/
+
+USER pi
 ENTRYPOINT ["/usr/local/bin/pi-init"]
 CMD ["/usr/local/bin/pi-startup"]

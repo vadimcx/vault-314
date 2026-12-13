@@ -15,6 +15,8 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 | Pi packages | Provide additional extensions, skills and other features declared in `pi-defaults/packages.txt` |
 | Playwright MCP | Runs headless Chromium inside the container; its browser profile is persistent |
 
+BuildKit caches APT indexes and npm downloads outside the image. Playwright MCP installs full Chromium without the separate Headless Shell. Pi and uv are installed afterward so their updates reuse the browser layer.
+
 ## Startup and initialization
 
 1. Compose starts the image with `pi-init` as its entrypoint.
@@ -22,7 +24,9 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 3. Enabled custom extensions, skills and configuration are copied from `/opt/pi-defaults/`; enabled packages are installed or updated after configuration is copied. The repository does not ship custom skills by default.
 4. The entrypoint executes the requested command. By default, `pi-startup` shows the start menu when appropriate and then starts Pi.
 
-An incomplete **first** initialization is marked for retry. Initialization is not transactional: a later error can leave earlier changes applied. A failed forced update on an already marked volume requires another explicit initialization. Individual package installation failures are warnings and do not prevent startup.
+Only setup begun on an empty volume writes `first-setup` to `.pi-initializing`, permitting automatic retry. Legacy empty markers are ambiguous and require explicit initialization, as do failed updates of existing installations. Initialization is not transactional: a later error can leave earlier changes applied.
+
+Package failures warn without blocking startup. `pi-init` records failed sources in `.pi-failed-packages` in the agent volume. Its `pi-retry-packages` command bypasses initialization and retries only exact matches from the current `packages.txt`.
 
 ## Data and trust boundaries
 

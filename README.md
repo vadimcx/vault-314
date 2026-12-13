@@ -8,7 +8,7 @@ Dockerized Pi with persistent storage, selectable host folders, web search, a he
 
 ### Prerequisites
 
-- Docker & Docker Compose
+- Docker with BuildKit and Docker Compose
 - WSL on Windows *(or use equivalent PowerShell commands)*
 
 ### Setup
@@ -58,6 +58,12 @@ Once the image is built, open the start menu without rebuilding:
 
 ```bash
 docker compose run --rm pi
+```
+
+If default package installations fail, startup continues. Retry [only the failed packages](doc/documentation.md#retry-failed-packages) without reapplying configuration templates:
+
+```bash
+docker compose run --rm pi pi-retry-packages
 ```
 
 For more launch commands and details on persistent storage, updates, workspace access, and the start menu, see the [documentation](doc/documentation.md#launch).
