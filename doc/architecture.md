@@ -32,15 +32,15 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 
 | Location | Default source | Access and lifetime |
 |---|---|---|
-| `/home/pi/.pi/agent` | `pi-agent-data` volume | Persistent settings, credentials, sessions, packages, extensions and skills |
-| `/home/pi/tools` | `pi-tools` volume | Persistent tools, dependencies and browser profile |
+| `/home/pi/.pi/agent` | `agent-data` volume | Persistent settings, credentials, sessions, packages, extensions and skills |
+| `/home/pi/tools` | `tools` volume | Persistent tools, dependencies and browser profile |
 | `/workdir` | `HOST_WORKDIR` bind mount | Host files: read, write and delete |
 | `/exchange` | `HOST_EXCHANGE` bind mount | Host files: read, write and delete |
 | `/readonly` | `HOST_READONLY` bind mount | Host files: read-only |
 | `/opt/pi-defaults` | Image | Mirrors `pi-defaults/` in the repository; used during initialization |
 
 - `AGENT_UID` and `AGENT_GID` default to `1000` at build time. The runtime never changes mount ownership.
-- `PI_AGENT_VOLUME` and `PI_TOOLS_VOLUME` select persistent storage independently of the Compose project name. Their defaults are shared across checkouts on the same Docker daemon.
+- `AGENT_VOLUME` and `TOOLS_VOLUME` select persistent storage independently of the Compose project name. Their defaults are shared across checkouts on the same Docker daemon.
 - Keep read-only host folders outside writable mounts. The agent and installed packages can access available credentials, writable files and the network.
 - Host MCP services may be reachable through `host.docker.internal`. Docker isolation is not a substitute for trusting packages and projects.
 

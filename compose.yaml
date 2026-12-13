@@ -65,11 +65,11 @@ services:
     volumes:
       # Pi configuration, OAuth, extensions,
       # skills, MCP and provider settings
-      - pi-agent-data:/home/pi/.pi/agent
+      - agent-data:/home/pi/.pi/agent
 
       # User tools, Python runtimes,
       # package caches and browser profiles
-      - pi-tools:/home/pi/tools
+      - tools:/home/pi/tools
 
       # Host projects - read/write/delete
       - type: bind
@@ -99,8 +99,8 @@ services:
 # Persistent Docker volumes
 # ==========================================
 volumes:
-  pi-agent-data:
-    name: ${PI_AGENT_VOLUME:-pi-agent-data}
+  agent-data:
+    name: ${AGENT_VOLUME:-agent-data}
 
-  pi-tools:
-    name: ${PI_TOOLS_VOLUME:-pi-tools}
+  tools:
+    name: ${TOOLS_VOLUME:-tools}

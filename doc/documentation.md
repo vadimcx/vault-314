@@ -38,8 +38,8 @@ For an independent installation, choose a unique project name and two distinct v
 
 ```dotenv
 COMPOSE_PROJECT_NAME=vault-314-work
-PI_AGENT_VOLUME=work-agent-data
-PI_TOOLS_VOLUME=work-tools
+AGENT_VOLUME=work-agent-data
+TOOLS_VOLUME=work-tools
 ```
 
 The project name separates image tags, not volumes. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
@@ -135,8 +135,8 @@ This command skips all template copies even if `PI_FORCE_INIT=true`. It retries 
 
 | Default volume | Container path | Contents |
 |---|---|---|
-| `pi-agent-data` | `/home/pi/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
-| `pi-tools` | `/home/pi/tools` | Tools, dependencies, browser profiles |
+| `agent-data` | `/home/pi/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
+| `tools` | `/home/pi/tools` | Tools, dependencies, browser profiles |
 
 - Pi can install tools and dependencies in the volumes for use across restarts.
 - Default volume names are shared across checkouts on the same Docker daemon. Do not run containers using the same volumes in parallel.
