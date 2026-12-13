@@ -28,7 +28,6 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     jq \
     libatomic1 \
     openssh-client \
-    pandoc \
     pkg-config \
     poppler-utils \
     procps \
@@ -162,7 +161,7 @@ RUN set -eu; \
         python3 uv uvx \
         node npm npx \
         gcc g++ make pkg-config \
-        pandoc pdftotext pdfinfo pdftoppm pdfimages \
+        pdftotext pdfinfo pdftoppm pdfimages \
         ps pgrep pkill free \
         tar zip unzip xz unxz \
         pi playwright-mcp; \
@@ -184,7 +183,6 @@ RUN set -eu; \
     uvx --version; \
     gcc --version; \
     pkg-config --version; \
-    pandoc --version; \
     pdftotext -v; \
     ps --version; \
     xz --version; \

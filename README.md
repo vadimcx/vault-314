@@ -66,7 +66,7 @@ If default package installations fail, startup continues. Retry [only the failed
 docker compose run --rm pi pi-retry-packages
 ```
 
-For more launch commands and details on persistent storage, updates, workspace access, and the start menu, see the [documentation](doc/documentation.md#launch).
+See [Update & Rebuild](doc/documentation.md#update--rebuild) to update Pi, packages or model catalogs and rebuild the image without losing your data.
 
 ## Included components
 
@@ -102,7 +102,7 @@ Also included:
 │   └── startup.sh          # Interactive launcher
 ├── doc/
 │   ├── architecture.md     # Runtime and design details
-│   ├── documentation.md    # Launch, updates, persistence and access
+│   ├── documentation.md    # Launch, updates, rebuilds, persistence and access
 │   └── msc/
 │       ├── asciiart.txt    # ASCII art
 │       └── cli.gif         # CLI demo
@@ -113,5 +113,5 @@ Also included:
 
 ## Documentation
 
-- [documentation.md](doc/documentation.md) — launch commands, updates, persistence and access.
+- [documentation.md](doc/documentation.md) — launch commands, updates, rebuilds, persistence and access.
 - [architecture.md](doc/architecture.md) — architecture, initialization and data boundaries.

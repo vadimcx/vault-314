@@ -20,7 +20,7 @@ HOST_READONLY=/home/alex/reference
 
 Inside the container, `/home/alex/projects/MyProject` is available as `/workdir/MyProject`. Select `MyProject` in the start menu to work on it. Changes there affect the host files. Replace the example paths with your own.
 
-Keep read-only folders outside writable mounts. The container runs as `agent` with UID/GID `1000`. The home directory stays `/home/pi`, so existing volume paths do not change.
+Keep read-only folders outside writable mounts. The container runs as `agent` with UID/GID `1000` and home directory `/home/pi`.
 
 To use an API key, set the variable for your provider in the same `.env` file (see [`.env.example`](../.env.example)). For example, for OpenAI:
 
@@ -62,25 +62,34 @@ The start menu lets you pick a folder, resume a session, or update extensions an
 
 Updates run from `~` and return to the menu. Explicit commands, custom working directories, and non-interactive starts skip the menu.
 
-## How to update
+## Update & Rebuild
 
-- To upgrade Pi, copy the `PI_VERSION` value from [`.env.example`](../.env.example) into your local `.env`. Rebuild after changing image versions or bundled files:
+**Packages and models:** Use `e` for installed Pi packages or `m` for model catalogs in the [start menu](#start-menu). No rebuild needed.
 
-  ```bash
-  docker compose build --pull
-  docker compose run --rm pi
-  ```
+**Pi and the container image:**
 
-  Add `--no-cache` to refresh OS packages and floating versions.
-- Bundled sources now live under `pi-defaults/`. If you have local edits to bundled files, carry them over to the new paths below before rebuilding. Paths inside the container and Docker volumes are unchanged.
-- Rebuilding the image does not reapply bundled defaults to an existing agent volume. To apply them, choose which steps run with the switches below in `.env`, then run:
+1. To update vault-314, run `git pull --ff-only` in the repository. Skip this step for a local rebuild.
+2. To update Pi, set `PI_VERSION` in `.env`. See [`.env.example`](../.env.example) for the project's version pins. Keep your local paths and credentials.
+3. Rebuild and start Pi:
 
-  ```bash
-  docker compose run --rm -e PI_FORCE_INIT=true pi
-  ```
+```bash
+docker compose build --pull
+docker compose run --rm pi
+```
 
-  Alternatively, set `PI_FORCE_INIT=true` in `.env`; reset it to `false` afterward to avoid initialization on every start.
-- All `PI_*_ON_INIT` switches default to `true`. Set one to `false` to skip that step. When upgrading from an older checkout, rename the step switches in `.env` to the names below before rebuilding. Keep their values. The old names are ignored; `PI_FORCE_INIT` is unchanged.
+Rebuild after editing `Dockerfile`, `docker/` or `pi-defaults/` too. `--pull` refreshes base images, not pinned versions. Add `--no-cache` to rerun all build steps.
+
+Rebuilding preserves both volumes and does not reapply bundled defaults. **Never use `docker compose down -v` for updates:** it deletes both volumes.
+
+### Reapply bundled defaults
+
+Only use this step if you want to apply bundled defaults to an existing installation. All `PI_*_ON_INIT` switches default to `true`. Before running the command, set any steps you want to skip to `false` in `.env`.
+
+```bash
+docker compose run --rm -e PI_FORCE_INIT=true pi
+```
+
+Keep `PI_FORCE_INIT=false` in `.env` to avoid overwriting files on every start.
 
 | Switch | When `true` during initialization |
 |---|---|
@@ -93,10 +102,9 @@ Updates run from `~` and return to the menu. Explicit commands, custom working d
 | `PI_DEFAULT_SETTINGS_ON_INIT` | Copy `pi-defaults/config/settings.json` before package installation |
 
 - Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
-- Removed source files stay in the volume; missing copies return on the next enabled initialization. To retire a previously bundled skill on an existing installation, rebuild the image and remove that skill's directory from `~/.pi/agent/skills/` only.
+- Removing a bundled file does not delete its copy in the volume. Missing copies are restored on the next enabled initialization.
 - Copying `settings.json` replaces package registrations. Package installs can also edit it.
-- An interrupted first setup retries automatically. A failed update on existing data or an older, empty `.pi-initializing` marker requires an explicit `PI_FORCE_INIT=true` after reviewing the overwrite switches.
-- **Never use `docker compose down -v` for upgrades:** it deletes the persistent volumes. A Node.js major upgrade may require reinstalling persistent native dependencies.
+- An interrupted first setup retries automatically. If reapplying defaults fails, review the switches before running the command again.
 
 ### Retry failed packages
 
@@ -106,7 +114,7 @@ Package installation failures do not block startup. Normal launches show a remin
 docker compose run --rm pi pi-retry-packages
 ```
 
-This command skips all template copies even if `PI_FORCE_INIT=true`. It retries only failed sources still listed at the same version in the image, drops obsolete entries and returns a nonzero exit code if any retry fails. It does not install new or changed declarations. Failures from older images that did not record them cannot be retried this way.
+This command skips all template copies even if `PI_FORCE_INIT=true`. It retries only recorded failures that still match `pi-defaults/packages.txt` in the image, drops unmatched entries and returns a nonzero exit code if any retry fails.
 
 ## Persistence and access
 
@@ -118,6 +126,6 @@ This command skips all template copies even if `PI_FORCE_INIT=true`. It retries 
 - Pi can install tools and dependencies in the volumes for use across restarts.
 - Volume names are shared across checkouts on the same Docker daemon; do not run instances in parallel.
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
-- Shared files are mounted at `/exchange` and read-only references at `/readonly`. When upgrading from the old mount paths, keep the same host paths in `.env` and update any old references in your existing `~/.pi/agent/AGENTS.md` and custom scripts or configuration.
+- Shared files are mounted at `/exchange` and read-only references at `/readonly`.
 - Host MCP servers may be reachable through `host.docker.internal`; Playwright and Chromium run inside the container.
 - Root `AGENTS.md` governs this repository; `pi-defaults/config/AGENTS.md` provides global Pi instructions.

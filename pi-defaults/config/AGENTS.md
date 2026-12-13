@@ -28,7 +28,7 @@ Use these preinstalled tools when appropriate:
 - **JavaScript:** `node`, `npm`, and `npx`. Respect the project's existing package manager and lockfile.
 - **Native builds:** `gcc`, `g++`, `make`, and `pkg-config`.
 - **HTTP and browser:** `curl` for HTTP requests, APIs, and downloads; Playwright MCP, when available, for interactive websites, browser automation, screenshots, and frontend testing.
-- **Documents:** `pandoc` for document conversion; `pdftotext` for PDF text extraction, `pdfinfo` for metadata, `pdftoppm` for page rendering, and `pdfimages` for image extraction.
+- **PDFs:** `pdftotext` for text extraction, `pdfinfo` for metadata, `pdftoppm` for page rendering, and `pdfimages` for image extraction.
 - **Archives:** `tar`, `zip`, `unzip`, `xz`, and `unxz`.
 - **Process diagnostics:** `ps`, `pgrep`, `pkill`, `free`, and other procps utilities.
 
