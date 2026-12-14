@@ -25,6 +25,12 @@ validate_boolean PI_DEFAULT_MODELS_ON_INIT "${PI_DEFAULT_MODELS_ON_INIT:-true}"
 validate_boolean PI_DEFAULT_SETTINGS_ON_INIT "${PI_DEFAULT_SETTINGS_ON_INIT:-true}"
 validate_boolean PI_FORCE_INIT "$FORCE_INIT"
 
+# Also default to sandboxed Chromium when running the image without Compose.
+export PLAYWRIGHT_MCP_SANDBOX="${PLAYWRIGHT_MCP_SANDBOX:-true}"
+validate_boolean PLAYWRIGHT_MCP_SANDBOX "$PLAYWRIGHT_MCP_SANDBOX"
+# Chromium can abort when the host blocks sandboxing. Keep dumps off host mounts.
+ulimit -S -c 0
+
 # Never change ownership of mounted data at runtime.
 for dir in "$AGENT_DIR" "$TOOLS_DIR"; do
     if [ ! -e "$dir" ] && [ ! -L "$dir" ]; then continue; fi

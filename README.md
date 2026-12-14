@@ -8,7 +8,7 @@ Dockerized Pi with persistent storage, selectable host folders, web search, a he
 
 ### Prerequisites
 
-- Docker with BuildKit and Docker Compose
+- Docker with BuildKit and Docker Compose v2 or newer, running Linux containers
 - WSL on Windows *(or use equivalent PowerShell commands)*
 
 ### Setup
@@ -44,7 +44,7 @@ Replace the placeholder with your key and keep `.env` private. You can also use 
 
 See the [workspace example](doc/documentation.md#workspace-example). The default `agent` UID/GID is `1000:1000`. For Linux bind permissions or separate installations, configure `AGENT_UID`, `AGENT_GID`, `AGENT_VOLUME` and `TOOLS_VOLUME` [before building](doc/documentation.md#container-user-and-volumes).
 
-Compose drops all Linux capabilities and sets `no-new-privileges`.
+Chromium's sandbox is on by default with Docker's own seccomp policy. If the menu reports `Chromium sandbox: blocked`, see [Browser sandbox](doc/documentation.md#browser-sandbox) for the optional `playwright` profile.
 
 ### Launch
 
@@ -99,14 +99,16 @@ Also included:
 ├── docker/
 │   ├── init.sh             # Initialization entrypoint
 │   ├── pi-init.cjs         # Validate and apply defaults and packages
-│   └── startup.sh          # Interactive launcher
+│   ├── startup.sh          # Interactive launcher
+│   ├── browser-status.cjs  # Chromium sandbox launch test
+│   └── seccomp/            # Compose security options, Playwright policy and license
 ├── doc/
 │   ├── architecture.md     # Runtime and design details
 │   ├── documentation.md    # Launch, updates, rebuilds, persistence and access
 │   └── msc/
 │       ├── asciiart.txt    # ASCII art
 │       └── cli.gif         # CLI demo
-└── tests/                  # Initialization and launcher unit tests
+└── tests/                  # Initialization, launcher and Compose tests
 ```
 
 `.env` is local configuration, not a bundled source. The root `AGENTS.md` applies to repository work; `pi-defaults/config/AGENTS.md` is installed as Pi's global instructions inside the container.

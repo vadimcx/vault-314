@@ -7,6 +7,7 @@
 !docker/init.sh
 !docker/pi-init.cjs
 !docker/startup.sh
+!docker/browser-status.cjs
 
 # Never send local artifacts, even inside allowed directories.
 **/.DS_Store

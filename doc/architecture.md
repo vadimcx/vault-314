@@ -9,15 +9,17 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 | Component | Responsibility |
 |---|---|
 | Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium, Poppler PDF tools and other utilities; runs as user `agent` |
-| Compose | Configures the build, environment and mounts; drops all capabilities and sets `no-new-privileges` |
+| Compose | Configures the build, environment and mounts; extends one security fragment from `docker/seccomp/profiles.yaml`, drops all capabilities and sets `no-new-privileges` |
 | `pi-init` | Validates switches and volume access, invokes `pi-init.cjs` only for initialization or package retries, then executes the requested command |
 | `pi-startup` | Lists direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
 | Pi packages | Provide additional extensions, skills and other features declared in `pi-defaults/packages.txt` |
 | Pi built-in MCP | Connects the servers in `~/.pi/agent/mcp.json`; no MCP adapter is installed |
 | `pi-info.ts` | Renders the startup header and an MCP footer summarizing enabled and disabled servers; `/mcp` shows live connection state |
-| Playwright MCP | Runs headless Chromium with a persistent browser profile |
+| Playwright MCP | Runs headless Chromium with a persistent browser profile; `PLAYWRIGHT_MCP_SANDBOX` defaults to `true` with no unsandboxed fallback |
 
 BuildKit caches APT indexes, archives and npm downloads outside the image. The Node stage supplies only the selected npm version. Pi, uv and the user account follow the Chromium layer so their updates reuse the browser download.
+
+`BROWSER_SECCOMP_PROFILE=default` uses the engine's policy. The optional [playwright profile](../docker/seccomp/playwright.json) replaces it for the entire container. It adds one rule allowing `clone`, `setns` and `unshare` to [Moby a0fa708](https://github.com/moby/profiles/blob/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json) ([Apache-2.0](../docker/seccomp/LICENSE)), following [Playwright's guidance](https://playwright.dev/docs/docker). Review it when upgrading Docker.
 
 ## Startup and initialization
 
@@ -25,6 +27,8 @@ BuildKit caches APT indexes, archives and npm downloads outside the image. The N
 2. `pi-init` validates switches. An empty agent volume is initialized; an existing marked or nonempty unmarked volume is normally left unchanged. `PI_FORCE_INIT=true` explicitly reruns initialization.
 3. A single Node process validates package declarations and builds a copy plan for enabled defaults in `/opt/pi-defaults/`, checking JSON before writes. It copies files before installing packages.
 4. `pi-init` sends diagnostics and installation output to stderr, then executes the requested command. By default, `pi-startup` shows the interactive menu when appropriate.
+
+The [sandbox check](documentation.md#browser-sandbox) tests a temporary Chromium profile once per interactive menu. `pi-init` disables core dumps to keep crash data off host mounts.
 
 Only setup begun on an empty volume writes `first-setup` to `.pi-initializing`, permitting automatic retry. Reapplying defaults requires an explicit retry on failure. Initialization is not transactional: a later error can leave earlier changes applied.
 
@@ -58,4 +62,4 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 
 ## Verification
 
-Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` for mocked initialization and launcher tests. Changes to container lifecycle or persistence also need fresh-volume and restored-volume integration checks.
+Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` for initialization, launcher and seccomp tests. The Compose configuration tests require the Compose CLI, not a running daemon. Changes to container lifecycle or persistence also need fresh-volume and restored-volume integration checks.

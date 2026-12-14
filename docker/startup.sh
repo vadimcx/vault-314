@@ -98,6 +98,15 @@ run_update() {
     fi
 }
 
+# Probe once per interactive menu, never during explicit commands or updates.
+browser_status=$(
+    env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="${HOME:-/home/pi}" \
+        PI_DEFAULTS_DIR="${PI_DEFAULTS_DIR:-/opt/pi-defaults}" \
+        PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}" \
+        PLAYWRIGHT_MCP_SANDBOX="${PLAYWRIGHT_MCP_SANDBOX:-true}" \
+        timeout -k 1s 5s node "$(dirname "$0")/browser-status.cjs" 2>/dev/null
+) || browser_status='Chromium sandbox: check unavailable'
+
 notice=
 while true; do
     # Rescan on each visit so changes made during maintenance are visible.
@@ -145,6 +154,8 @@ while true; do
     menu_row '  m) Update model catalogs'
     menu_row '  e) Update extensions (installed Pi packages)'
     menu_row '  c) Cancel'
+    printf '  ├%s─ Browser %s┤\n' "$section_rule" "$section_rule"
+    menu_row "  $browser_status"
     printf '  ╰%s──────────%s╯\n' "$section_rule" "$section_rule"
     if [[ -n $notice ]]; then
         printf '  %s\n' "$notice"

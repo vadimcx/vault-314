@@ -44,6 +44,19 @@ TOOLS_VOLUME=work-tools
 
 The project name separates image tags, not volumes. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
 
+## Browser sandbox
+
+| `.env` setting | Default | Purpose |
+|---|---|---|
+| `PLAYWRIGHT_MCP_SANDBOX` | `true` | Require Chromium's sandbox. No automatic fallback. |
+| `BROWSER_SECCOMP_PROFILE` | `default` | Use the Docker engine's seccomp policy. |
+
+If the menu reports `Chromium sandbox: blocked`, keep the sandbox on and try `BROWSER_SECCOMP_PROFILE=playwright`. This replaces Docker's policy for **all processes in this container**, allowing extra namespace operations. Both profiles retain `cap_drop: ALL` and `no-new-privileges`.
+
+Start a new container with `docker compose run --rm pi`. No rebuild or reinitialization is needed. If Docker rejects the profile, switch back to `default`. Only disable the sandbox for trusted sites.
+
+The interactive menu tests a temporary profile, not a live session. `launch test passed` confirms a sandboxed launch. A failed or unavailable check does not block Pi. Custom or disabled MCP entries are not tested. Use `/mcp` for connection status.
+
 ## Launch
 
 Validate the Compose configuration, build the image, and start Pi:
@@ -91,7 +104,7 @@ docker compose build --pull
 docker compose run --rm pi
 ```
 
-Also rebuild after changing `AGENT_UID`, `AGENT_GID`, `Dockerfile`, `docker/` or `pi-defaults/`. `--pull` refreshes base images, not pinned versions. Add `--no-cache` to rerun all build steps.
+Also rebuild after changing `AGENT_UID`, `AGENT_GID`, `Dockerfile`, scripts in `docker/` or `pi-defaults/`. `--pull` refreshes base images, not pinned versions. Add `--no-cache` to rerun all build steps.
 
 Rebuilding preserves both volumes and does not reapply bundled defaults. **Never use `docker compose down -v` for updates:** it deletes both volumes.
 

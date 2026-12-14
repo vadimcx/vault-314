@@ -179,6 +179,25 @@ class InitTests(unittest.TestCase):
         self.assertIn("Invalid PI_FORCE_INIT", result.stderr)
         self.assertFalse(self.agent.exists())
 
+    def test_browser_sandbox_defaults_on_and_validates_before_initialization(self):
+        self.env["PI_FORCE_INIT"] = "false"
+        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
+        self.env["PLAYWRIGHT_MCP_SANDBOX"] = "invalid"
+        result = self.run_init()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid PLAYWRIGHT_MCP_SANDBOX", result.stderr)
+        self.assertFalse(self.agent.exists())
+
+        for value in (None, "false", "true"):
+            with self.subTest(value=value):
+                if value is None:
+                    self.env.pop("PLAYWRIGHT_MCP_SANDBOX")
+                else:
+                    self.env["PLAYWRIGHT_MCP_SANDBOX"] = value
+                result = self.run_init("printenv", "PLAYWRIGHT_MCP_SANDBOX")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), value or "true")
+
     def test_entrypoint_is_directly_executable(self):
         entrypoint = self.root / "pi-init"
         shutil.copyfile(SCRIPT, entrypoint)

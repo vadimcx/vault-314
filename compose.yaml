@@ -22,6 +22,9 @@ services:
     # ==========================================
     # Runtime
     # ==========================================
+    extends:
+      file: ./docker/seccomp/profiles.yaml
+      service: ${BROWSER_SECCOMP_PROFILE:-default}
     init: true
     cap_drop: [ALL]
     security_opt:
@@ -34,6 +37,9 @@ services:
     # Environment variables
     # ==========================================
     environment:
+      # Chromium sandbox (independent of Docker isolation)
+      PLAYWRIGHT_MCP_SANDBOX: "${PLAYWRIGHT_MCP_SANDBOX:-true}"
+
       # Initialization
       PI_FORCE_INIT: ${PI_FORCE_INIT:-false}
       PI_DEFAULT_PACKAGES_ON_INIT: ${PI_DEFAULT_PACKAGES_ON_INIT:-true}

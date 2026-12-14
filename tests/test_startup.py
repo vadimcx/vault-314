@@ -4,6 +4,7 @@ Run: python3 -m unittest discover -s tests -v
 """
 
 import errno
+import json
 import os
 from pathlib import Path
 import pty
@@ -32,6 +33,12 @@ class StartupTests(unittest.TestCase):
         (self.workdir / "not-a-directory").write_text("test")
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
+        self.script = bin_dir / "pi-startup"
+        shutil.copyfile(SCRIPT, self.script)
+        shutil.copyfile(SCRIPT.with_name("browser-status.cjs"), bin_dir / "browser-status.cjs")
+        self.defaults = SCRIPT.parents[1] / "pi-defaults"
+        self.mcp = self.root / ".pi/agent/mcp.json"
+        self.mcp.parent.mkdir(parents=True)
         pi = bin_dir / "pi"
         pi.write_text(
             '#!/bin/sh\n'
@@ -55,12 +62,14 @@ class StartupTests(unittest.TestCase):
             "NO_COLOR": "",
             "HOME": str(self.root),
             "PI_WORKDIR": str(self.workdir),
+            "PI_DEFAULTS_DIR": str(self.defaults),
+            "PLAYWRIGHT_MCP_SANDBOX": "true",
             "PI_TEST_EXIT_CODE": "0",
             "PI_TEST_UPDATE_EXIT_CODE": "0",
         }
 
     def launch(self, args=(), choices=None, cwd=None):
-        command = [shutil.which("bash"), str(SCRIPT), *args]
+        command = [shutil.which("bash"), str(self.script), *args]
         cwd = cwd or self.workdir
         if choices is None:
             result = subprocess.run(
@@ -103,6 +112,68 @@ class StartupTests(unittest.TestCase):
             if process.poll() is None:
                 process.kill()
             process.wait()
+
+    def mock_browser(self, failure=""):
+        shutil.copyfile(self.defaults / "config/mcp.json", self.mcp)
+        (self.script.parent / "playwright-mcp").touch()
+        module = self.script.parent / "node_modules/playwright/index.js"
+        module.parent.mkdir(parents=True, exist_ok=True)
+        module.write_text(
+            'const fs = require("node:fs");\n'
+            'const log = process.env.HOME + "/browser-calls";\n'
+            'exports.chromium = { async launchPersistentContext(profile, options) {\n'
+            '  fs.appendFileSync(log, JSON.stringify({profile, options}) + "\\n");\n'
+            f'  const failure = {json.dumps(failure)};\n'
+            '  if (failure) throw new Error(failure);\n'
+            '  return { close: async () => fs.appendFileSync(log, "closed\\n") };\n'
+            '} };\n'
+        )
+        return self.root / "browser-calls"
+
+    def test_browser_probe_uses_sandbox_and_temporary_profile_once(self):
+        log = self.mock_browser()
+        status, output = self.launch(choices="m\nc\n")
+        self.assertEqual(status, 0)
+        self.assertEqual(output.count("Chromium sandbox: launch test passed"), 2)
+        launch, closed = log.read_text().splitlines()
+        call = json.loads(launch)
+        self.assertEqual(call["profile"], "")
+        self.assertIs(call["options"]["chromiumSandbox"], True)
+        self.assertIs(call["options"]["headless"], True)
+        self.assertEqual(closed, "closed")
+
+    def test_browser_failure_does_not_retry_or_block_pi(self):
+        for error, message in [("Chromium sandboxing failed!", "blocked"),
+                               ("missing executable", "launch test failed")]:
+            with self.subTest(error=error):
+                log = self.mock_browser(error + " private details")
+                status, output = self.launch(choices="0\n")
+                self.assertEqual(status, 0)
+                self.assertIn("Chromium sandbox: " + message, output)
+                self.assertNotIn("private details", output)
+                self.assertIn("PI_CWD=", output)
+                self.assertEqual(len(log.read_text().splitlines()), 1)
+                log.unlink()
+
+    def test_no_browser_probe_for_disabled_custom_or_noninteractive_starts(self):
+        log = self.mock_browser()
+        self.launch()
+        self.launch(args=("pi", "--version"), choices="")
+        self.launch(cwd=self.workdir / "Alpha", choices="")
+        self.env["PLAYWRIGHT_MCP_SANDBOX"] = "false"
+        self.assertIn("Chromium sandbox: disabled", self.launch(choices="c\n")[1])
+        self.env["PLAYWRIGHT_MCP_SANDBOX"] = "true"
+        for config, message in [({"enabled": False}, "disabled"),
+                                ({"command": "custom"}, "custom config, not tested")]:
+            self.mcp.write_text(json.dumps({"mcpServers": {"playwright": config}}))
+            self.assertIn("Playwright MCP: " + message, self.launch(choices="c\n")[1])
+        self.mcp.unlink()
+        self.assertIn("Playwright MCP: not configured", self.launch(choices="c\n")[1])
+        self.mcp.write_text("invalid private data")
+        output = self.launch(choices="c\n")[1]
+        self.assertIn("check unavailable", output)
+        self.assertNotIn("private data", output)
+        self.assertFalse(log.exists())
 
     def test_clears_before_each_menu(self):
         status, output = self.launch(choices="m\nc\n")
