@@ -20,7 +20,9 @@ class SeccompTests(unittest.TestCase):
         self.assertTrue({"SCMP_ARCH_AARCH64", "SCMP_ARCH_X86_64"} <= arches)
         rule = policy["syscalls"][0]
         self.assertEqual(rule["action"], "SCMP_ACT_ALLOW")
-        self.assertEqual(set(rule["names"]), {"clone", "setns", "unshare"})
+        self.assertEqual(set(rule["names"]), {"clone", "setns", "unshare", "chroot"})
+        # Docker drops all capabilities; this rule must not require CAP_SYS_CHROOT.
+        self.assertNotIn("includes", rule)
         # glibc needs ENOSYS to fall back to clone when clone3 isn't permitted.
         self.assertTrue(any(r["names"] == ["clone3"] and r.get("errnoRet") == 38
                             for r in policy["syscalls"]))

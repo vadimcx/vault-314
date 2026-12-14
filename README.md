@@ -44,7 +44,7 @@ Replace the placeholder with your key and keep `.env` private. You can also use 
 
 See the [workspace example](doc/documentation.md#workspace-example). The default `agent` UID/GID is `1000:1000`. For Linux bind permissions or separate installations, configure `AGENT_UID`, `AGENT_GID`, `AGENT_VOLUME` and `TOOLS_VOLUME` [before building](doc/documentation.md#container-user-and-volumes).
 
-Chromium's sandbox is on by default with Docker's own seccomp policy. If the menu reports `Chromium sandbox: blocked`, see [Browser sandbox](doc/documentation.md#browser-sandbox) for the optional `playwright` profile.
+Chromium's sandbox is on by default. If blocked, see [Browser sandbox](doc/documentation.md#browser-sandbox) for the optional seccomp profile tested on Rancher Desktop (Apple Silicon).
 
 ### Launch
 
@@ -100,7 +100,7 @@ Also included:
 │   ├── init.sh             # Initialization entrypoint
 │   ├── pi-init.cjs         # Validate and apply defaults and packages
 │   ├── startup.sh          # Interactive launcher
-│   ├── browser-status.cjs  # Chromium sandbox launch test
+│   ├── browser-status.cjs  # Browser sandbox launch test
 │   └── seccomp/            # Compose security options, Playwright policy and license
 ├── doc/
 │   ├── architecture.md     # Runtime and design details

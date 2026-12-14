@@ -60,8 +60,8 @@
 	],
 	"syscalls": [
 		{
-			"comment": "vault-314: allow Chromium sandbox namespaces as recommended by Playwright",
-			"names": ["clone", "setns", "unshare"],
+			"comment": "vault-314: allow Chromium to create sandbox namespaces and change root inside them",
+			"names": ["clone", "setns", "unshare", "chroot"],
 			"action": "SCMP_ACT_ALLOW"
 		},
 		{

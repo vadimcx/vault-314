@@ -134,7 +134,7 @@ class StartupTests(unittest.TestCase):
         log = self.mock_browser()
         status, output = self.launch(choices="m\nc\n")
         self.assertEqual(status, 0)
-        self.assertEqual(output.count("Chromium sandbox: launch test passed"), 2)
+        self.assertEqual(output.count("Browser sandbox: ready"), 2)
         launch, closed = log.read_text().splitlines()
         call = json.loads(launch)
         self.assertEqual(call["profile"], "")
@@ -143,13 +143,19 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(closed, "closed")
 
     def test_browser_failure_does_not_retry_or_block_pi(self):
-        for error, message in [("Chromium sandboxing failed!", "blocked"),
-                               ("missing executable", "launch test failed")]:
+        for error, message in [
+            ('Check failed: sys_chroot("/proc/self/fdinfo/") == 0\n'
+             'Zygote process exited prematurely (namespace sandbox)', "blocked (chroot)"),
+            ("Zygote process exited prematurely (namespace sandbox)", "blocked (namespace)"),
+            ("Chromium sandboxing failed!", "blocked"),
+            ("No usable sandbox!", "blocked"),
+            ("missing executable", "failed"),
+        ]:
             with self.subTest(error=error):
                 log = self.mock_browser(error + " private details")
                 status, output = self.launch(choices="0\n")
                 self.assertEqual(status, 0)
-                self.assertIn("Chromium sandbox: " + message, output)
+                self.assertIn("Browser sandbox: " + message, output)
                 self.assertNotIn("private details", output)
                 self.assertIn("PI_CWD=", output)
                 self.assertEqual(len(log.read_text().splitlines()), 1)
@@ -161,17 +167,17 @@ class StartupTests(unittest.TestCase):
         self.launch(args=("pi", "--version"), choices="")
         self.launch(cwd=self.workdir / "Alpha", choices="")
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "false"
-        self.assertIn("Chromium sandbox: disabled", self.launch(choices="c\n")[1])
+        self.assertIn("Browser sandbox: off", self.launch(choices="c\n")[1])
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "true"
-        for config, message in [({"enabled": False}, "disabled"),
-                                ({"command": "custom"}, "custom config, not tested")]:
+        for config, message in [({"enabled": False}, "off"),
+                                ({"command": "custom"}, "custom")]:
             self.mcp.write_text(json.dumps({"mcpServers": {"playwright": config}}))
             self.assertIn("Playwright MCP: " + message, self.launch(choices="c\n")[1])
         self.mcp.unlink()
-        self.assertIn("Playwright MCP: not configured", self.launch(choices="c\n")[1])
+        self.assertIn("Playwright MCP: missing", self.launch(choices="c\n")[1])
         self.mcp.write_text("invalid private data")
         output = self.launch(choices="c\n")[1]
-        self.assertIn("check unavailable", output)
+        self.assertIn("Browser sandbox: unavailable", output)
         self.assertNotIn("private data", output)
         self.assertFalse(log.exists())
 

@@ -105,7 +105,7 @@ browser_status=$(
         PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}" \
         PLAYWRIGHT_MCP_SANDBOX="${PLAYWRIGHT_MCP_SANDBOX:-true}" \
         timeout -k 1s 5s node "$(dirname "$0")/browser-status.cjs" 2>/dev/null
-) || browser_status='Chromium sandbox: check unavailable'
+) || browser_status='Browser sandbox: unavailable'
 
 notice=
 while true; do

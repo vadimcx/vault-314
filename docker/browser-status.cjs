@@ -12,17 +12,17 @@ function playwrightEntry(file) {
 
 async function status() {
   const file = join(process.env.HOME, '.pi/agent/mcp.json');
-  if (!fs.existsSync(file)) return 'Playwright MCP: not configured';
+  if (!fs.existsSync(file)) return 'Playwright MCP: missing';
   const server = playwrightEntry(file);
-  if (!server) return 'Playwright MCP: not configured';
-  if (server.enabled === false) return 'Playwright MCP: disabled';
+  if (!server) return 'Playwright MCP: missing';
+  if (server.enabled === false) return 'Playwright MCP: off';
 
   // Never run user-supplied commands or assume custom arguments honor the switch.
   const defaults = process.env.PI_DEFAULTS_DIR || '/opt/pi-defaults';
   if (!isDeepStrictEqual(server, playwrightEntry(join(defaults, 'config/mcp.json')))) {
-    return 'Playwright MCP: custom config, not tested';
+    return 'Playwright MCP: custom';
   }
-  if (process.env.PLAYWRIGHT_MCP_SANDBOX === 'false') return 'Chromium sandbox: disabled';
+  if (process.env.PLAYWRIGHT_MCP_SANDBOX === 'false') return 'Browser sandbox: off';
 
   // Use MCP's own Playwright installation and a disposable, blank profile.
   const cli = fs.realpathSync(join(__dirname, 'playwright-mcp'));
@@ -32,11 +32,15 @@ async function status() {
       headless: true, channel: 'chrome-for-testing', chromiumSandbox: true, timeout: 3000,
     });
     await context.close();
-    return 'Chromium sandbox: launch test passed';
+    return 'Browser sandbox: ready';
   } catch (error) {
-    // Never put raw browser logs or private paths into the menu.
-    if (error.message.includes('Chromium sandboxing failed')) return 'Chromium sandbox: blocked';
-    return 'Chromium sandbox: launch test failed';
+    // Chromium can report both failures. Prefer the specific one, never raw logs.
+    const { message } = error;
+    if (message.includes('sys_chroot(')) return 'Browser sandbox: blocked (chroot)';
+    if (message.includes('namespace sandbox')) return 'Browser sandbox: blocked (namespace)';
+    if (/Chromium sandboxing failed|No usable sandbox/.test(message)) return 'Browser sandbox: blocked';
+    if (error.name === 'TimeoutError') return 'Browser sandbox: timeout';
+    return 'Browser sandbox: failed';
   }
 }
 

@@ -19,7 +19,7 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 
 BuildKit caches APT indexes, archives and npm downloads outside the image. The Node stage supplies only the selected npm version. Pi, uv and the user account follow the Chromium layer so their updates reuse the browser download.
 
-`BROWSER_SECCOMP_PROFILE=default` uses the engine's policy. The optional [playwright profile](../docker/seccomp/playwright.json) replaces it for the entire container. It adds one rule allowing `clone`, `setns` and `unshare` to [Moby a0fa708](https://github.com/moby/profiles/blob/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json) ([Apache-2.0](../docker/seccomp/LICENSE)), following [Playwright's guidance](https://playwright.dev/docs/docker). Review it when upgrading Docker.
+`BROWSER_SECCOMP_PROFILE=default` uses the engine's policy. The optional [playwright profile](../docker/seccomp/playwright.json) replaces it for the entire container. It adds one rule to [Moby a0fa708](https://github.com/moby/profiles/blob/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json) ([Apache-2.0](../docker/seccomp/LICENSE)): `clone`, `setns` and `unshare` per [Playwright's guidance](https://playwright.dev/docs/docker), plus `chroot` for Chromium's namespace sandbox. No container capabilities are added. Review the profile when upgrading Docker.
 
 ## Startup and initialization
 

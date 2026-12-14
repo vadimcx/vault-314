@@ -51,11 +51,9 @@ The project name separates image tags, not volumes. Changing volume names select
 | `PLAYWRIGHT_MCP_SANDBOX` | `true` | Require Chromium's sandbox. No automatic fallback. |
 | `BROWSER_SECCOMP_PROFILE` | `default` | Use the Docker engine's seccomp policy. |
 
-If the menu reports `Chromium sandbox: blocked`, keep the sandbox on and try `BROWSER_SECCOMP_PROFILE=playwright`. This replaces Docker's policy for **all processes in this container**, allowing extra namespace operations. Both profiles retain `cap_drop: ALL` and `no-new-privileges`.
+**Ready** means Chromium started with its sandbox in a temporary profile. If **blocked**, Docker's policy may restrict namespaces or `chroot`. Set `BROWSER_SECCOMP_PROFILE=playwright` and start a new container. This changes seccomp for **all container processes**.
 
-Start a new container with `docker compose run --rm pi`. No rebuild or reinitialization is needed. If Docker rejects the profile, switch back to `default`. Only disable the sandbox for trusted sites.
-
-The interactive menu tests a temporary profile, not a live session. `launch test passed` confirms a sandboxed launch. A failed or unavailable check does not block Pi. Custom or disabled MCP entries are not tested. Use `/mcp` for connection status.
+Tested on Rancher Desktop (Apple Silicon). Other runtimes may need adjustments. Ask your agent to review the profile for your host before changing it.
 
 ## Launch
 
