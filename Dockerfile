@@ -181,7 +181,7 @@ USER root
 COPY docker/init.sh /usr/local/bin/pi-init
 COPY docker/pi-init.cjs /usr/local/bin/pi-init.cjs
 COPY docker/startup.sh /usr/local/bin/pi-startup
-COPY docker/browser-status.cjs /usr/local/bin/browser-status.cjs
+COPY docker/browser-status.cjs docker/system-checks.cjs /usr/local/bin/
 RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/pi-startup \
     && chmod +x /usr/local/bin/pi-init /usr/local/bin/pi-startup
 COPY pi-defaults/ /opt/pi-defaults/

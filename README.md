@@ -60,6 +60,8 @@ Once the image is built, open the start menu without rebuilding:
 docker compose run --rm pi
 ```
 
+The **System** section of the [start menu](doc/documentation.md#start-menu) shows `7/7 ready` when all checks pass. If any checks fail or warn, only those problems appear. Checks include an HTTPS request to npm (PyPI as fallback), not an update check.
+
 If default package installations fail, startup continues. Retry [only the failed packages](doc/documentation.md#retry-failed-packages) without reapplying configuration templates:
 
 ```bash
@@ -100,7 +102,8 @@ Also included:
 │   ├── init.sh             # Initialization entrypoint
 │   ├── pi-init.cjs         # Validate and apply defaults and packages
 │   ├── startup.sh          # Interactive launcher
-│   ├── browser-status.cjs  # Browser sandbox launch test
+│   ├── system-checks.cjs   # Interactive system checks and summary
+│   ├── browser-status.cjs  # Playwright/Chromium and sandbox checks
 │   └── seccomp/            # Compose security options, Playwright policy and license
 ├── doc/
 │   ├── architecture.md     # Runtime and design details

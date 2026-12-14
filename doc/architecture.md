@@ -28,7 +28,7 @@ BuildKit caches APT indexes, archives and npm downloads outside the image. The N
 3. A single Node process validates package declarations and builds a copy plan for enabled defaults in `/opt/pi-defaults/`, checking JSON before writes. It copies files before installing packages.
 4. `pi-init` sends diagnostics and installation output to stderr, then executes the requested command. By default, `pi-startup` shows the interactive menu when appropriate.
 
-The [sandbox check](documentation.md#browser-sandbox) tests a temporary Chromium profile once per interactive menu. `pi-init` disables core dumps to keep crash data off host mounts.
+Once per [interactive menu](documentation.md#start-menu), `pi-startup` runs `system-checks.cjs` in a clean environment with a five-second timeout. HTTPS connectivity and the [sandbox launch](documentation.md#browser-sandbox) overlap with local checks. `browser-status.cjs` verifies MCP's expected Chromium executable before launching one temporary profile; custom commands never run. Results are advisory. `pi-init` disables core dumps to keep crash data off host mounts.
 
 Only setup begun on an empty volume writes `first-setup` to `.pi-initializing`, permitting automatic retry. Reapplying defaults requires an explicit retry on failure. Initialization is not transactional: a later error can leave earlier changes applied.
 

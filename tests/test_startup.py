@@ -36,6 +36,12 @@ class StartupTests(unittest.TestCase):
         self.script = bin_dir / "pi-startup"
         shutil.copyfile(SCRIPT, self.script)
         shutil.copyfile(SCRIPT.with_name("browser-status.cjs"), bin_dir / "browser-status.cjs")
+        self.options = self.root / "checks.json"
+        self.options.write_text("{}")
+        self.network_calls = self.root / "network-calls"
+        shutil.copyfile(Path(__file__).with_name("startup-fixture.cjs"), bin_dir / "fixture.cjs")
+        self.checker = bin_dir / "system-checks.cjs"
+        self.checker.write_text('require("./fixture.cjs");\n' + SCRIPT.with_name(self.checker.name).read_text())
         self.defaults = SCRIPT.parents[1] / "pi-defaults"
         self.mcp = self.root / ".pi/agent/mcp.json"
         self.mcp.parent.mkdir(parents=True)
@@ -115,13 +121,16 @@ class StartupTests(unittest.TestCase):
 
     def mock_browser(self, failure=""):
         shutil.copyfile(self.defaults / "config/mcp.json", self.mcp)
-        (self.script.parent / "playwright-mcp").touch()
+        for executable in (self.script.parent / "playwright-mcp", self.root / "chromium"):
+            executable.touch()
+            executable.chmod(0o755)
         module = self.script.parent / "node_modules/playwright/index.js"
         module.parent.mkdir(parents=True, exist_ok=True)
         module.write_text(
             'const fs = require("node:fs");\n'
             'const log = process.env.HOME + "/browser-calls";\n'
-            'exports.chromium = { async launchPersistentContext(profile, options) {\n'
+            'exports.chromium = { executablePath: () => process.env.HOME + "/chromium",\n'
+            '  async launchPersistentContext(profile, options) {\n'
             '  fs.appendFileSync(log, JSON.stringify({profile, options}) + "\\n");\n'
             f'  const failure = {json.dumps(failure)};\n'
             '  if (failure) throw new Error(failure);\n'
@@ -134,7 +143,11 @@ class StartupTests(unittest.TestCase):
         log = self.mock_browser()
         status, output = self.launch(choices="m\nc\n")
         self.assertEqual(status, 0)
-        self.assertEqual(output.count("Browser sandbox: ready"), 2)
+        self.assertEqual(output.count("7/7 ready"), 2)
+        self.assertRegex(output, r"(?m)^  ├─{23} System ─{23}┤\r?\n  │   7/7 ready +│\r?\n  ╰─{54}╯\r?$")
+        self.assertNotIn("Browser sandbox:", output)
+        self.assertNotIn("Network:", output)
+        self.assertEqual(len(self.network_calls.read_text().splitlines()), 1)
         launch, closed = log.read_text().splitlines()
         call = json.loads(launch)
         self.assertEqual(call["profile"], "")
@@ -166,20 +179,88 @@ class StartupTests(unittest.TestCase):
         self.launch()
         self.launch(args=("pi", "--version"), choices="")
         self.launch(cwd=self.workdir / "Alpha", choices="")
+        self.assertFalse(self.network_calls.exists())
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "false"
-        self.assertIn("Browser sandbox: off", self.launch(choices="c\n")[1])
+        self.assertIn("6/6 ready (1 skipped)", self.launch(choices="c\n")[1])
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "true"
-        for config, message in [({"enabled": False}, "off"),
-                                ({"command": "custom"}, "custom")]:
+        for config in [{"enabled": False}, {"command": "custom"}]:
             self.mcp.write_text(json.dumps({"mcpServers": {"playwright": config}}))
-            self.assertIn("Playwright MCP: " + message, self.launch(choices="c\n")[1])
+            self.assertIn("5/5 ready (2 skipped)", self.launch(choices="c\n")[1])
         self.mcp.unlink()
-        self.assertIn("Playwright MCP: missing", self.launch(choices="c\n")[1])
+        self.assertIn("Playwright: MCP missing", self.launch(choices="c\n")[1])
         self.mcp.write_text("invalid private data")
         output = self.launch(choices="c\n")[1]
-        self.assertIn("Browser sandbox: unavailable", output)
+        self.assertIn("Playwright: invalid configuration", output)
         self.assertNotIn("private data", output)
         self.assertFalse(log.exists())
+
+    def test_playwright_failure_skips_sandbox(self):
+        log = self.mock_browser()
+        binary = self.root / "chromium"
+        binary.chmod(0o644)
+        self.assertIn("Playwright: Chromium not executable", self.launch(choices="c\n")[1])
+        binary.unlink()
+        output = self.launch(choices="c\n")[1]
+        self.assertNotIn("ready", output)
+        self.assertNotIn("skipped", output)
+        self.assertIn("Playwright: Chromium missing", output)
+        self.assertNotIn("Browser sandbox:", output)
+        (self.script.parent / "playwright-mcp").unlink()
+        self.assertIn("Playwright: MCP missing", self.launch(choices="c\n")[1])
+        self.assertFalse(log.exists())
+
+    def test_problems_replace_ready_count(self):
+        self.mock_browser("Zygote process exited prematurely (namespace sandbox)")
+        self.options.write_text(json.dumps({"offline": True}))
+        status, output = self.launch(choices="0\n")
+        self.assertEqual(status, 0)
+        self.assertRegex(output, r"├─+ System ─+┤\r?\n"
+                                 r"  │ +Network: offline +│\r?\n"
+                                 r"  │ +Browser sandbox: blocked \(namespace\) +│\r?\n  ╰─+╯")
+        self.assertNotIn("private", output)
+        self.assertIn("PI_CWD=", output)
+
+    def test_connectivity_fallback_and_timeout(self):
+        self.mock_browser()
+        self.options.write_text(json.dumps({"fallback": True}))
+        self.assertIn("7/7 ready", self.launch(choices="c\n")[1])
+        self.assertEqual(self.network_calls.read_text().splitlines(), [
+            "HEAD https://registry.npmjs.org/-/ping", "HEAD https://pypi.org/simple/"])
+        self.options.write_text(json.dumps({"timeout": True}))
+        self.assertIn("Network: timeout", self.launch(choices="c\n")[1])
+
+    def test_mount_and_security_checks(self):
+        self.mock_browser()
+        self.options.write_text(json.dumps({"missing": str(self.root / "tools"),
+                                            "writable": True, "seccomp": 0}))
+        output = self.launch(choices="c\n")[1]
+        self.assertNotIn("ready", output)
+        self.assertIn("Volumes: tools not mounted", output)
+        self.assertIn("Workspace: /readonly mounted writable", output)
+        self.assertIn("Security: reduced", output)
+        self.options.write_text(json.dumps({"readonly": "/exchange"}))
+        self.assertIn("Workspace: /exchange not writable", self.launch(choices="c\n")[1])
+
+    def test_storage_thresholds_and_colors(self):
+        self.mock_browser()
+        del self.env["NO_COLOR"]
+        for free, severity, color in [(1024, None, 32), (1023, "low", 33),
+                                      (250, "low", 33), (249, "critical", 31)]:
+            with self.subTest(free=free):
+                self.options.write_text(json.dumps({"free": free}))
+                output = self.launch(choices="c\n")[1]
+                message = f"Storage: {severity} ({free} MiB free)" if severity else "7/7 ready"
+                self.assertIn(f"\x1b[{color}m{message}\x1b[0m", output)
+                if severity:
+                    self.assertNotIn("ready", output)
+
+    def test_checker_failure_does_not_block_menu(self):
+        self.checker.write_text('throw new Error("private details");')
+        status, output = self.launch(choices="1\n")
+        self.assertEqual(status, 0)
+        self.assertIn("unavailable", output)
+        self.assertNotIn("private details", output)
+        self.assertIn("PI_CWD=", output)
 
     def test_clears_before_each_menu(self):
         status, output = self.launch(choices="m\nc\n")

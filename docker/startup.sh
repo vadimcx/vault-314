@@ -98,14 +98,35 @@ run_update() {
     fi
 }
 
+system_section() {
+    local row message color reset
+    printf '%s\n' "  ├${section_rule}─ System ─${section_rule}┤"
+    for row in "${system_lines[@]}"; do
+        message=${row#* }
+        color= reset=
+        if [[ ! -v NO_COLOR && ${TERM:-dumb} != dumb ]]; then
+            case ${row%% *} in
+                ok) color=$'\033[32m' ;;
+                warning) color=$'\033[33m' ;;
+                error) color=$'\033[31m' ;;
+            esac
+            if [[ -n $color ]]; then reset=$'\033[0m'; fi
+        fi
+        # Pad the visible text, excluding the color codes.
+        printf '  │   %s%s%s%*s │\n' "$color" "$message" "$reset" "$((50 - ${#message}))" ''
+    done
+    printf '  ╰%s──────────%s╯\n' "$section_rule" "$section_rule"
+}
+
 # Probe once per interactive menu, never during explicit commands or updates.
-browser_status=$(
+system_status=$(
     env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="${HOME:-/home/pi}" \
         PI_DEFAULTS_DIR="${PI_DEFAULTS_DIR:-/opt/pi-defaults}" \
         PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}" \
         PLAYWRIGHT_MCP_SANDBOX="${PLAYWRIGHT_MCP_SANDBOX:-true}" \
-        timeout -k 1s 5s node "$(dirname "$0")/browser-status.cjs" 2>/dev/null
-) || browser_status='Browser sandbox: unavailable'
+        timeout -k 1s 5s node "$(dirname "$0")/system-checks.cjs" 2>/dev/null
+) || system_status=
+mapfile -t system_lines <<< "${system_status:-warning unavailable}"
 
 notice=
 while true; do
@@ -154,9 +175,7 @@ while true; do
     menu_row '  m) Update model catalogs'
     menu_row '  e) Update extensions (installed Pi packages)'
     menu_row '  c) Cancel'
-    printf '  ├%s─ Browser %s┤\n' "$section_rule" "$section_rule"
-    menu_row "  $browser_status"
-    printf '  ╰%s──────────%s╯\n' "$section_rule" "$section_rule"
+    system_section
     if [[ -n $notice ]]; then
         printf '  %s\n' "$notice"
         notice=
