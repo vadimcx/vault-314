@@ -60,7 +60,7 @@ Once the image is built, open the start menu without rebuilding:
 docker compose run --rm pi
 ```
 
-The **System** section of the [start menu](doc/documentation.md#start-menu) shows `7/7 ready` when all checks pass. If any checks fail or warn, only those problems appear. Checks include an HTTPS request to npm (PyPI as fallback), not an update check.
+The **Environment Status** section of the [start menu](doc/documentation.md#start-menu) shows `0 issues` when the checks that ran pass, with a count if any were skipped. If any checks fail or warn, only those problems appear. Checks include an HTTPS request to npm (PyPI as fallback), not an update check.
 
 If default package installations fail, startup continues. Retry [only the failed packages](doc/documentation.md#retry-failed-packages) without reapplying configuration templates:
 

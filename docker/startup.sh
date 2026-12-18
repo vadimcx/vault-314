@@ -100,7 +100,7 @@ run_update() {
 
 system_section() {
     local row message color reset
-    printf '%s\n' "  ├${section_rule}─ System ─${section_rule}┤"
+    printf '%s\n' '  ├───────────────── Environment Status ─────────────────┤'
     for row in "${system_lines[@]}"; do
         message=${row#* }
         color= reset=

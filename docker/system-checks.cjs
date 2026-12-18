@@ -1,4 +1,4 @@
-// Once per interactive menu. Show either the ready count or one row per problem.
+// Once per interactive menu. Show either a success summary or one row per problem.
 const fs = require('node:fs');
 const { join } = require('node:path');
 const browserChecks = require('./browser-status.cjs');
@@ -91,8 +91,7 @@ function report(checks) {
     rows.push(`${severity} ${name}: ${state}`);
   }
   if (!rows.length) {
-    const ready = Object.keys(checks).length - skipped;
-    const summary = `${ready}/${ready} ready`;
+    const summary = '0 issues';
     rows.push(skipped ? `neutral ${summary} (${skipped} skipped)` : `ok ${summary}`);
   }
   // An aborted fetch can leave DNS work pending. Don't hold up the menu after the report.

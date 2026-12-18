@@ -143,8 +143,9 @@ class StartupTests(unittest.TestCase):
         log = self.mock_browser()
         status, output = self.launch(choices="m\nc\n")
         self.assertEqual(status, 0)
-        self.assertEqual(output.count("7/7 ready"), 2)
-        self.assertRegex(output, r"(?m)^  ├─{23} System ─{23}┤\r?\n  │   7/7 ready +│\r?\n  ╰─{54}╯\r?$")
+        self.assertEqual(output.count("0 issues"), 2)
+        self.assertRegex(output, r"(?m)^  ├─{17} Environment Status ─{17}┤\r?\n"
+                                 r"  │   0 issues +│\r?\n  ╰─{54}╯\r?$")
         self.assertNotIn("Browser sandbox:", output)
         self.assertNotIn("Network:", output)
         self.assertEqual(len(self.network_calls.read_text().splitlines()), 1)
@@ -181,11 +182,11 @@ class StartupTests(unittest.TestCase):
         self.launch(cwd=self.workdir / "Alpha", choices="")
         self.assertFalse(self.network_calls.exists())
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "false"
-        self.assertIn("6/6 ready (1 skipped)", self.launch(choices="c\n")[1])
+        self.assertIn("0 issues (1 skipped)", self.launch(choices="c\n")[1])
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "true"
         for config in [{"enabled": False}, {"command": "custom"}]:
             self.mcp.write_text(json.dumps({"mcpServers": {"playwright": config}}))
-            self.assertIn("5/5 ready (2 skipped)", self.launch(choices="c\n")[1])
+            self.assertIn("0 issues (2 skipped)", self.launch(choices="c\n")[1])
         self.mcp.unlink()
         self.assertIn("Playwright: MCP missing", self.launch(choices="c\n")[1])
         self.mcp.write_text("invalid private data")
@@ -201,7 +202,7 @@ class StartupTests(unittest.TestCase):
         self.assertIn("Playwright: Chromium not executable", self.launch(choices="c\n")[1])
         binary.unlink()
         output = self.launch(choices="c\n")[1]
-        self.assertNotIn("ready", output)
+        self.assertNotIn("0 issues", output)
         self.assertNotIn("skipped", output)
         self.assertIn("Playwright: Chromium missing", output)
         self.assertNotIn("Browser sandbox:", output)
@@ -209,12 +210,12 @@ class StartupTests(unittest.TestCase):
         self.assertIn("Playwright: MCP missing", self.launch(choices="c\n")[1])
         self.assertFalse(log.exists())
 
-    def test_problems_replace_ready_count(self):
+    def test_problems_replace_success_summary(self):
         self.mock_browser("Zygote process exited prematurely (namespace sandbox)")
         self.options.write_text(json.dumps({"offline": True}))
         status, output = self.launch(choices="0\n")
         self.assertEqual(status, 0)
-        self.assertRegex(output, r"├─+ System ─+┤\r?\n"
+        self.assertRegex(output, r"├─+ Environment Status ─+┤\r?\n"
                                  r"  │ +Network: offline +│\r?\n"
                                  r"  │ +Browser sandbox: blocked \(namespace\) +│\r?\n  ╰─+╯")
         self.assertNotIn("private", output)
@@ -223,7 +224,7 @@ class StartupTests(unittest.TestCase):
     def test_connectivity_fallback_and_timeout(self):
         self.mock_browser()
         self.options.write_text(json.dumps({"fallback": True}))
-        self.assertIn("7/7 ready", self.launch(choices="c\n")[1])
+        self.assertIn("0 issues", self.launch(choices="c\n")[1])
         self.assertEqual(self.network_calls.read_text().splitlines(), [
             "HEAD https://registry.npmjs.org/-/ping", "HEAD https://pypi.org/simple/"])
         self.options.write_text(json.dumps({"timeout": True}))
@@ -234,7 +235,7 @@ class StartupTests(unittest.TestCase):
         self.options.write_text(json.dumps({"missing": str(self.root / "tools"),
                                             "writable": True, "seccomp": 0}))
         output = self.launch(choices="c\n")[1]
-        self.assertNotIn("ready", output)
+        self.assertNotIn("0 issues", output)
         self.assertIn("Volumes: tools not mounted", output)
         self.assertIn("Workspace: /readonly mounted writable", output)
         self.assertIn("Security: reduced", output)
@@ -249,10 +250,10 @@ class StartupTests(unittest.TestCase):
             with self.subTest(free=free):
                 self.options.write_text(json.dumps({"free": free}))
                 output = self.launch(choices="c\n")[1]
-                message = f"Storage: {severity} ({free} MiB free)" if severity else "7/7 ready"
+                message = f"Storage: {severity} ({free} MiB free)" if severity else "0 issues"
                 self.assertIn(f"\x1b[{color}m{message}\x1b[0m", output)
                 if severity:
-                    self.assertNotIn("ready", output)
+                    self.assertNotIn("0 issues", output)
 
     def test_checker_failure_does_not_block_menu(self):
         self.checker.write_text('throw new Error("private details");')

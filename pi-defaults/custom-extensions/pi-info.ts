@@ -10,7 +10,6 @@ const color = {
   coral: "\x1b[38;2;240;144;130m", // #F09082
   blue: "\x1b[38;2;77;154;191m",   // #4D9ABF
   yellow: "\x1b[38;2;241;190;88m", // #F1BE58
-  white: "\x1b[38;2;255;255;255m",
   muted: "\x1b[38;2;143;154;165m",
   reset: "\x1b[39m",
 };
@@ -85,18 +84,8 @@ function trimTo(text: string, max: number): string {
 
 function serviceLines(services: Service[], width: number, error = false): string[] {
   const version = String(VERSION).replace(/^v/i, "");
-  // Both dots are placed in EXACTLY the same terminal column (zero-based 12).
-  // Do not insert an empty line between these two entries.
-  const separatorColumn = 12;
-  const metadata = (label: string, value: string) => {
-    const prefix = `${label}${" ".repeat(Math.max(0, separatorColumn - label.length))}· `;
-    const text = trimTo(prefix + value, width);
-    return `${color.white}${text.slice(0, prefix.length)}${color.yellow}${text.slice(prefix.length)}${color.reset}`;
-  };
-
   const lines = [
-    metadata("PI VERSION", `v${version}`),
-    metadata("SERVICES", `${services.length} configured`),
+    trimTo(`PI VERSION  · v${version}`, width),
     `${color.blue}${"─".repeat(Math.max(0, Math.min(width, 28)))}${color.reset}`,
   ];
 
@@ -112,7 +101,7 @@ function serviceLines(services: Service[], width: number, error = false): string
       const name = trimTo(service.name, maxName - (showTag ? tag.length : 0));
       lines.push(
         `●  ${name}` +
-        (showTag ? `${color.yellow}${tag}${color.reset}` : ""),
+        (showTag ? `${color.coral}${tag}${color.reset}` : ""),
       );
     }
   }
@@ -128,8 +117,6 @@ function renderHeader(width: number, services: Service[], error = false): string
     const rightWidth = width - pad.length - logoWidth - gap.length;
     const info = serviceLines(services, rightWidth, error);
     const height = Math.max(logo.length, info.length);
-    // Every item occupies one real terminal row: version at row 0,
-    // services immediately beneath it at row 1.
     const result: string[] = [];
 
     for (let i = 0; i < height; i++) {

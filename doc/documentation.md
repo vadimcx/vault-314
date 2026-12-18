@@ -87,10 +87,10 @@ The start menu lets you pick a folder, resume a session, or update extensions an
 
 Updates run from `~` and return to the menu. Explicit commands, custom working directories, and non-interactive starts skip the menu.
 
-The **System** section summarizes seven checks: HTTPS connectivity, both persistent volumes, workspace mounts, container security, Playwright MCP with its expected Chromium build, the [browser sandbox](#browser-sandbox), and free space. Only problems are listed. Checks run once, never install anything, and do not block selection.
+The **Environment Status** section summarizes seven checks: HTTPS connectivity, both persistent volumes, workspace mounts, container security, Playwright MCP with its expected Chromium build, the [browser sandbox](#browser-sandbox), and free space. It lists problems if any are found; otherwise it shows `0 issues`. Checks run once, never install anything, and do not block selection.
 
 - Connectivity uses an HTTPS `HEAD` request to `registry.npmjs.org`, falling back to `pypi.org`. This checks reachability, not provider access or software versions.
-- Disabled or custom Playwright servers skip both browser checks. A disabled sandbox or failed Playwright check skips only the sandbox launch. Skipped checks do not count toward the total.
+- Disabled or custom Playwright servers skip both browser checks. A disabled sandbox or failed Playwright check skips only the sandbox launch. If no problems are found, the summary notes how many checks were skipped.
 - Storage reports the lowest available space across `/workdir` and both volumes: low below 1 GiB, critical below 250 MiB.
 
 ## Update & Rebuild
