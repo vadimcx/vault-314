@@ -84,8 +84,12 @@ function trimTo(text: string, max: number): string {
 
 function serviceLines(services: Service[], width: number, error = false): string[] {
   const version = String(VERSION).replace(/^v/i, "");
+  const versionPrefix = "PI VERSION  · ";
+  const versionLine = trimTo(`${versionPrefix}v${version}`, width);
   const lines = [
-    trimTo(`PI VERSION  · v${version}`, width),
+    versionLine.length <= versionPrefix.length
+      ? versionLine
+      : `${versionPrefix}${color.yellow}${versionLine.slice(versionPrefix.length)}${color.reset}`,
     `${color.blue}${"─".repeat(Math.max(0, Math.min(width, 28)))}${color.reset}`,
   ];
 
@@ -101,7 +105,7 @@ function serviceLines(services: Service[], width: number, error = false): string
       const name = trimTo(service.name, maxName - (showTag ? tag.length : 0));
       lines.push(
         `●  ${name}` +
-        (showTag ? `${color.coral}${tag}${color.reset}` : ""),
+        (showTag ? `${color.yellow}${tag}${color.reset}` : ""),
       );
     }
   }
