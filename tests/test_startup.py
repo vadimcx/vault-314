@@ -91,7 +91,8 @@ class StartupTests(unittest.TestCase):
         )
         os.close(slave)
         output = bytearray()
-        sent = False
+        replies = iter(choices.splitlines(keepends=True))
+        prompt_start = 0
         deadline = time.monotonic() + 5
         try:
             while True:
@@ -109,9 +110,11 @@ class StartupTests(unittest.TestCase):
                 if not chunk:
                     break
                 output.extend(chunk)
-                if not sent and b"Selection: " in output:
-                    os.write(master, choices.encode())
-                    sent = True
+                # Send one reply at a time: the two prompts use different terminal modes.
+                if any(output.find(prompt, prompt_start) >= 0 for prompt in
+                       (b"Selection: ", b"Directory name (Enter to cancel): ")):
+                    prompt_start = len(output)
+                    os.write(master, next(replies, "").encode())
             return process.wait(timeout=1), output.decode(errors="replace")
         finally:
             os.close(master)
@@ -287,7 +290,7 @@ class StartupTests(unittest.TestCase):
         self.assertRegex(output, r"(?m)^  │ +0\) / +1\) Alpha +│\r?\n  │ +2\) My Project +│\r?$")
         self.assertNotIn("\x1b", output)
         self.assertIn(" Actions ", output)
-        self.assertIn("r) Resume a session", output)
+        self.assertRegex(output, r"r\) Resume a session +│\r?\n  │ +d\) New dir")
         self.assertIn("m) Update model catalogs", output)
         self.assertIn("e) Update extensions (installed Pi packages)", output)
         self.assertIn("c) Cancel", output)
@@ -340,6 +343,31 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("PI_ARG=--resume", output)
         self.assertIn("PI_CWD=" + str(self.workdir), output)
+
+    def test_new_dir_creates_folder_and_starts_pi_there(self):
+        folder = self.workdir / "New Project"
+        status, output = self.launch(choices="d\nNew Project\n")
+        self.assertEqual(status, 0)
+        self.assertIn("Directory name", output)
+        self.assertTrue(folder.is_dir())
+        self.assertIn("PI_CWD=" + str(folder), output)
+        self.assertNotIn("PI_ARG=", output)
+
+    def test_new_dir_blank_name_returns_to_menu(self):
+        status, output = self.launch(choices="D\n  \nc\n")
+        self.assertEqual(status, 0)
+        self.assertEqual(output.count(" Dirs "), 2)
+        self.assertNotIn("PI_CWD=", output)
+        self.assertFalse((self.workdir / "  ").exists())
+
+    def test_new_dir_rejects_paths_hidden_and_existing_entries(self):
+        names = ["../outside", "Alpha/nested", ".secret", "Alpha", "Alias", "not-a-directory"]
+        status, output = self.launch(choices="".join(f"d\n{name}\n" for name in names) + "c\n")
+        self.assertEqual(status, 0)
+        self.assertEqual(output.count(" Dirs "), len(names) + 1)
+        self.assertNotIn("PI_CWD=", output)
+        for name in names[:3]:
+            self.assertFalse((self.workdir / name).exists())
 
     def test_cancel_does_not_start_pi(self):
         status, output = self.launch(choices="c\n")

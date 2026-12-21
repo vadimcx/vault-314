@@ -11,7 +11,7 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 | Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium, Poppler PDF tools and other utilities; runs as user `agent` |
 | Compose | Configures the build, environment, mounts and [resource limits](documentation.md#resource-limits); extends one security fragment from `docker/seccomp/profiles.yaml`, drops all capabilities and sets `no-new-privileges` |
 | `pi-init` | Validates switches and volume access, invokes `pi-init.cjs` only for initialization or package retries, then executes the requested command |
-| `pi-startup` | Lists direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
+| `pi-startup` | Lists and creates direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
 | Pi packages | Provide extensions and skills from `pi-defaults/packages.txt`; unpinned npm sources resolve at installation, not image build |
 | Pi built-in MCP | Connects the servers in `~/.pi/agent/mcp.json`; no MCP adapter is installed |
 | `pi-info.ts` | Renders the startup header and an MCP footer summarizing enabled and disabled servers; `/mcp` shows live connection state |

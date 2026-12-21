@@ -89,11 +89,12 @@ docker compose run --rm pi
 
 ## Start menu
 
-The start menu lets you pick a folder, resume a session, or update extensions and model catalogs.
+The start menu lets you pick or create a folder, resume a session, or update extensions and model catalogs.
 
 | Menu key | Action |
 |---|---|
 | `r` | Open session picker (`Tab`: all folders) |
+| `d` | Enter a name to create a new, non-hidden folder directly under `/workdir` and start Pi there. Press Enter with no name to cancel. |
 | `m` | Update model catalogs |
 | `e` | Update installed Pi packages (exact npm versions stay pinned) |
 | `c` | Quit |

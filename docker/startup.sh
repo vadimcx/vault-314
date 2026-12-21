@@ -172,6 +172,7 @@ while true; do
     fi
     printf '%s\n' "  ├${section_rule}─ Actions ${section_rule}┤"
     menu_row '  r) Resume a session'
+    menu_row '  d) New dir'
     menu_row '  m) Update model catalogs'
     menu_row '  e) Update extensions (installed Pi packages)'
     menu_row '  c) Cancel'
@@ -188,6 +189,23 @@ while true; do
     case "$choice" in
         0) launch_pi "$@" ;;
         r|R) launch_pi "$@" --resume ;;
+        d|D)
+            printf '\n  Directory name (Enter to cancel): '
+            if ! read -r dirname || [[ -z $dirname ]]; then
+                continue
+            fi
+            if [[ $dirname == .* || $dirname == */* || $dirname == *[[:cntrl:]]* ]]; then
+                notice='Enter a non-hidden directory name without slashes or control characters.'
+                continue
+            fi
+            directory="$workdir/$dirname"
+            if ! mkdir -- "$directory" 2>/dev/null; then
+                notice='Cannot create directory. Check the name, permissions and whether it already exists.'
+                continue
+            fi
+            cd -- "$directory"
+            launch_pi "$@"
+            ;;
         m|M) run_update 'Model catalogs' --models; continue ;;
         e|E) run_update 'Extensions' --extensions; continue ;;
         c|C) printf '\n'; exit 0 ;;
