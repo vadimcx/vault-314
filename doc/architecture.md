@@ -9,10 +9,10 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 | Component | Responsibility |
 |---|---|
 | Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium, Poppler PDF tools and other utilities; runs as user `agent` |
-| Compose | Configures the build, environment and mounts; extends one security fragment from `docker/seccomp/profiles.yaml`, drops all capabilities and sets `no-new-privileges` |
+| Compose | Configures the build, environment, mounts and [resource limits](documentation.md#resource-limits); extends one security fragment from `docker/seccomp/profiles.yaml`, drops all capabilities and sets `no-new-privileges` |
 | `pi-init` | Validates switches and volume access, invokes `pi-init.cjs` only for initialization or package retries, then executes the requested command |
 | `pi-startup` | Lists direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
-| Pi packages | Provide additional extensions, skills and other features declared in `pi-defaults/packages.txt` |
+| Pi packages | Provide extensions and skills from `pi-defaults/packages.txt`; unpinned npm sources resolve at installation, not image build |
 | Pi built-in MCP | Connects the servers in `~/.pi/agent/mcp.json`; no MCP adapter is installed |
 | `pi-info.ts` | Renders the startup header and an MCP footer summarizing enabled and disabled servers; `/mcp` shows live connection state |
 | Playwright MCP | Runs headless Chromium with a persistent browser profile; `PLAYWRIGHT_MCP_SANDBOX` defaults to `true` with no unsandboxed fallback |
@@ -59,6 +59,38 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 - Removing a bundled source does not delete its persistent copy. A missing copy is restored on the next enabled initialization.
 - Use Compose mounts to define host access and let Docker select the native architecture. Keep Node and npm version defaults aligned across `.env`, `.env.example`, Compose and the Dockerfile.
 - Keep secrets out of source control, images and routine output. See [Update & Rebuild](documentation.md#update--rebuild) and [`.env.example`](../.env.example) for update commands and initialization switches.
+
+## Repository structure
+
+```text
+.
+├── Dockerfile              # Image, runtime tools and bundled sources
+├── compose.yaml            # Build arguments, environment, mounts and volumes
+├── .env.example            # Version, path, switch and credential template
+├── AGENTS.md               # Repository maintenance instructions
+├── README.md               # Setup and quick start
+├── pi-defaults/            # Bundled initialization sources
+│   ├── config/             # Global instructions and Pi configuration templates
+│   ├── packages.txt        # Default external Pi packages
+│   ├── custom-extensions/  # Bundled Pi extensions
+│   └── custom-skills/      # Optional custom Pi skills (empty by default)
+├── docker/
+│   ├── init.sh             # Initialization entrypoint
+│   ├── pi-init.cjs         # Validate and apply defaults and packages
+│   ├── startup.sh          # Interactive launcher
+│   ├── system-checks.cjs   # Interactive system checks and summary
+│   ├── browser-status.cjs  # Playwright/Chromium and sandbox checks
+│   └── seccomp/            # Compose security options, Playwright policy and license
+├── doc/
+│   ├── architecture.md     # Runtime and design details
+│   ├── documentation.md    # Launch, updates, rebuilds, persistence and access
+│   └── msc/
+│       ├── asciiart.txt    # ASCII art
+│       └── cli.gif         # CLI demo
+└── tests/                  # Initialization, launcher and Compose tests
+```
+
+`.env` is local configuration, not a bundled source. The root `AGENTS.md` applies to repository work; `pi-defaults/config/AGENTS.md` is installed as Pi's global instructions inside the container.
 
 ## Verification
 

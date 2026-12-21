@@ -44,6 +44,8 @@ Replace the placeholder with your key and keep `.env` private. You can also use 
 
 See the [workspace example](doc/documentation.md#workspace-example). The default `agent` UID/GID is `1000:1000`. For Linux bind permissions or separate installations, configure `AGENT_UID`, `AGENT_GID`, `AGENT_VOLUME` and `TOOLS_VOLUME` [before building](doc/documentation.md#container-user-and-volumes).
 
+[Resource limits](doc/documentation.md#resource-limits) default to 4 CPUs, 8 GiB of memory, 1,024 tasks and 1 GiB of shared memory. Override them in `.env` without rebuilding.
+
 Chromium's sandbox is on by default. If blocked, see [Browser sandbox](doc/documentation.md#browser-sandbox) for the optional seccomp profile tested on Rancher Desktop (Apple Silicon).
 
 ### Launch
@@ -72,7 +74,7 @@ See [Update & Rebuild](doc/documentation.md#update--rebuild) for updates and opt
 
 ## Included components
 
-The packages in [`pi-defaults/packages.txt`](pi-defaults/packages.txt) are installed by default:
+The packages in [`pi-defaults/packages.txt`](pi-defaults/packages.txt) use the latest npm releases on first setup. Press `e` in the start menu to update them. [Existing installations with pinned versions](doc/documentation.md#switch-existing-packages-to-latest) need a one-time change.
 
 - [pi-web-access](https://www.npmjs.com/package/pi-web-access) — web search and page access.
 - [pi-subagents](https://www.npmjs.com/package/pi-subagents) — delegates work to subagents.
@@ -84,39 +86,7 @@ Also included:
 - Custom [`pi-info.ts`](pi-defaults/custom-extensions/pi-info.ts) extension for the startup header and MCP footer. Use `/mcp` for live connection status.
 - [`pi-defaults/config/AGENTS.md`](pi-defaults/config/AGENTS.md), providing the agent with global instructions.
 
-## Repository structure
-
-```text
-.
-├── Dockerfile              # Image, runtime tools and bundled sources
-├── compose.yaml            # Build arguments, environment, mounts and volumes
-├── .env.example            # Version, path, switch and credential template
-├── AGENTS.md               # Repository maintenance instructions
-├── README.md               # Setup and quick start
-├── pi-defaults/            # Bundled initialization sources
-│   ├── config/             # Global instructions and Pi configuration templates
-│   ├── packages.txt        # Default external Pi packages
-│   ├── custom-extensions/  # Bundled Pi extensions
-│   └── custom-skills/      # Optional custom Pi skills (empty by default)
-├── docker/
-│   ├── init.sh             # Initialization entrypoint
-│   ├── pi-init.cjs         # Validate and apply defaults and packages
-│   ├── startup.sh          # Interactive launcher
-│   ├── system-checks.cjs   # Interactive system checks and summary
-│   ├── browser-status.cjs  # Playwright/Chromium and sandbox checks
-│   └── seccomp/            # Compose security options, Playwright policy and license
-├── doc/
-│   ├── architecture.md     # Runtime and design details
-│   ├── documentation.md    # Launch, updates, rebuilds, persistence and access
-│   └── msc/
-│       ├── asciiart.txt    # ASCII art
-│       └── cli.gif         # CLI demo
-└── tests/                  # Initialization, launcher and Compose tests
-```
-
-`.env` is local configuration, not a bundled source. The root `AGENTS.md` applies to repository work; `pi-defaults/config/AGENTS.md` is installed as Pi's global instructions inside the container.
-
 ## Documentation
 
 - [documentation.md](doc/documentation.md) — launch commands, updates, rebuilds, persistence and access.
-- [architecture.md](doc/architecture.md) — architecture, initialization and data boundaries.
+- [architecture.md](doc/architecture.md) — [repository structure](doc/architecture.md#repository-structure), initialization and data boundaries.

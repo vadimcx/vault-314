@@ -44,6 +44,19 @@ TOOLS_VOLUME=work-tools
 
 The project name separates image tags, not volumes. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
 
+## Resource limits
+
+Set these optional values in `.env`. Missing or empty values use the defaults below. Start a new container to apply changes; no rebuild or reinitialization is needed.
+
+| Variable | Default | Limit for the whole container |
+|---|---|---|
+| `CPU_LIMIT` | `4` | CPU time equivalent to four cores. Fractional values such as `1.5` are allowed. |
+| `MEMORY_LIMIT` | `8g` | RAM available to Pi, Chromium, subagents and other processes combined. |
+| `PIDS_LIMIT` | `1024` | Total processes and threads. |
+| `SHM_SIZE` | `1g` | Size of `/dev/shm` for shared memory, not extra RAM. |
+
+These are ceilings, not reservations. Docker or its VM may provide less. If builds or browser launches fail under heavy load, check the memory and task limits.
+
 ## Browser sandbox
 
 | `.env` setting | Default | Purpose |
@@ -82,7 +95,7 @@ The start menu lets you pick a folder, resume a session, or update extensions an
 |---|---|
 | `r` | Open session picker (`Tab`: all folders) |
 | `m` | Update model catalogs |
-| `e` | Update installed Pi packages |
+| `e` | Update installed Pi packages (exact npm versions stay pinned) |
 | `c` | Quit |
 
 Updates run from `~` and return to the menu. Explicit commands, custom working directories, and non-interactive starts skip the menu.
@@ -111,6 +124,19 @@ docker compose run --rm pi
 Also rebuild after changing `AGENT_UID`, `AGENT_GID`, `Dockerfile`, scripts in `docker/` or `pi-defaults/`. `--pull` refreshes base images, not pinned versions. Add `--no-cache` to rerun all build steps.
 
 Rebuilding preserves both volumes and does not reapply bundled defaults. **Never use `docker compose down -v` for updates:** it deletes both volumes.
+
+### Switch existing packages to latest
+
+New installations use unversioned npm sources from [`packages.txt`](../pi-defaults/packages.txt). Rebuilding alone does not change existing registrations, and menu option `e` skips exact npm versions. To switch the three defaults without reapplying configuration templates, run these commands once inside the container:
+
+```bash
+cd ~
+pi install npm:pi-web-access
+pi install npm:pi-subagents
+pi install npm:@juicesharp/rpiv-ask-user-question
+```
+
+Use `e` for future updates. To pin a package again, run `pi install` with its versioned source from the commented lines in `packages.txt`. For future initializations, replace the corresponding unversioned line with the pinned one and rebuild.
 
 ### Reapply bundled defaults
 

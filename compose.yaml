@@ -29,7 +29,10 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    shm_size: "1gb"
+    cpus: "${CPU_LIMIT:-4}"
+    mem_limit: "${MEMORY_LIMIT:-8g}"
+    pids_limit: ${PIDS_LIMIT:-1024}
+    shm_size: "${SHM_SIZE:-1g}"
     stdin_open: true
     tty: true
 
