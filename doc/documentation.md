@@ -16,7 +16,7 @@ Close active sessions before updates. To upgrade Orca, override `ORCA_VERSION` i
 
 ## Storage and defaults
 
-Stop the service before backing up all three volumes. **Never use `docker compose down -v` for updates.** Keep the project and volume names stable. Use a different project name and port for another installation, with distinct volume names if overridden.
+Stop the service before backing up all three volumes. **Never use `docker compose down -v` for updates.** Keep the project and volume names stable. For an independent installation, choose a different project name and port. Set distinct volume names or leave all three volume settings blank for project-scoped names.
 
 An empty Pi volume initializes automatically. To deliberately reapply defaults, back up first, disable unwanted steps in [`.env`](../.env.example), then run:
 

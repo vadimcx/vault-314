@@ -65,9 +65,14 @@ class ComposeTests(unittest.TestCase):
                     "--pairing-address", "127.0.0.1", "--no-pairing", "--refuse-public"])
                 self.assertIn(f"/dev/tcp/127.0.0.1/{port}", server["healthcheck"]["test"][-1])
 
-    def test_fresh_projects_do_not_share_default_volumes(self):
-        first = self.render()
-        second = self.render(COMPOSE_PROJECT_NAME="another-install")
+    def test_example_volume_names(self):
+        names = {key: value["name"] for key, value in self.render()["volumes"].items()}
+        self.assertEqual(names, {"agent-data": "pi-data", "tools": "tools", "orca-data": "orca-data"})
+
+    def test_blank_volume_names_are_project_scoped(self):
+        volumes = {"AGENT_VOLUME": "", "TOOLS_VOLUME": "", "ORCA_VOLUME": ""}
+        first = self.render(**volumes)
+        second = self.render(COMPOSE_PROJECT_NAME="another-install", **volumes)
         first_names = {v["name"] for v in first["volumes"].values()}
         second_names = {v["name"] for v in second["volumes"].values()}
         self.assertEqual(len(first_names), 3)

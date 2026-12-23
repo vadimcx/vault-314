@@ -38,4 +38,4 @@ docker compose up -d    # Start without pairing again
 docker compose stop     # Keep all three volumes
 ```
 
-Rebuilds preserve data. Leave `PI_FORCE_INIT=false`: forcing initialization overwrites matching files for enabled `PI_*_ON_INIT` steps, including entire JSON files. See [configuration](.env.example), [maintenance](doc/documentation.md) and [architecture](doc/architecture.md).
+Rebuilds preserve data in `pi-data`, `tools` and `orca-data` when using the example names. Leave `PI_FORCE_INIT=false`: forcing initialization overwrites matching files for enabled `PI_*_ON_INIT` steps, including entire JSON files. See [configuration](.env.example), [maintenance](doc/documentation.md) and [architecture](doc/architecture.md).

@@ -14,9 +14,9 @@ Orca launches Pi in the chosen workspace. Pi uses the Orca CLI for tabs rendered
 
 The `agent` account uses `/home/vault`. The image provides `~/Projects` as a symlink to `/workdir` for Orca’s folder picker.
 
-| Volume | Mount | Contents |
+| Volume name in `.env.example` | Mount | Contents |
 |---|---|---|
-| `agent-data` | `/home/vault/.pi/agent` | Pi credentials, sessions, settings and packages |
+| `pi-data` | `/home/vault/.pi/agent` | Pi credentials, sessions, settings and packages |
 | `tools` | `/home/vault/tools` | User tools, runtimes and caches |
 | `orca-data` | `/home/vault/orca` | Server identity, pairings and databases in `state/`; managed worktrees in `workspaces/` |
 
