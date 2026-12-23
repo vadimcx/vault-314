@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const home = process.env.HOME;
 const options = JSON.parse(fs.readFileSync(home + '/checks.json', 'utf8'));
 const volumes = [home + '/.pi/agent', home + '/tools'];
-const mounts = [...volumes, process.cwd(), '/exchange', '/readonly'];
+const mounts = [...volumes, process.cwd(), '/readonly'];
 const read = fs.readFileSync;
 fs.readFileSync = (path, ...args) => {
   if (path === '/proc/self/mountinfo') {

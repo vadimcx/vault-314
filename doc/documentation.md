@@ -6,15 +6,13 @@ Suppose your host has these existing folders:
 
 ```text
 /home/alex/projects/MyProject
-/home/alex/exchange
 /home/alex/reference
 ```
 
-Set the parent projects folder and the other paths in `.env`:
+Set the parent projects folder and the references folder in `.env`:
 
 ```dotenv
 HOST_WORKDIR=/home/alex/projects
-HOST_EXCHANGE=/home/alex/exchange
 HOST_READONLY=/home/alex/reference
 ```
 
@@ -185,7 +183,7 @@ This command skips all template copies even if `PI_FORCE_INIT=true`. It retries 
 - Pi can install tools and dependencies in the volumes for use across restarts.
 - The example names `pi-data` and `tools` are shared across checkouts on the same Docker daemon. Use separate volumes for branches with different bundled defaults. Do not run containers using the same volumes in parallel.
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
-- Shared files are mounted at `/exchange` and read-only references at `/readonly`.
+- Read-only references are mounted at `/readonly`.
 - Compose drops all Linux capabilities and sets `no-new-privileges`. Playwright and Chromium run inside the same container as Pi. Only browse trusted sites.
 - Host MCP servers may be reachable through `host.docker.internal`.
 - Root `AGENTS.md` governs this repository; `pi-defaults/config/AGENTS.md` provides global Pi instructions.

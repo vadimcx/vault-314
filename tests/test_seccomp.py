@@ -56,6 +56,9 @@ class SeccompTests(unittest.TestCase):
                 self.assertEqual(mounts, {"pi-data": "/home/vault/.pi/agent", "tools": "/home/vault/tools"})
                 self.assertEqual(pi["environment"]["UV_CACHE_DIR"], mounts["tools"] + "/cache/uv")
                 self.assertEqual(pi["environment"]["NPM_CONFIG_CACHE"], mounts["tools"] + "/cache/npm")
+                binds = [v for v in pi["volumes"] if v["type"] == "bind"]
+                self.assertEqual({v["target"]: v.get("read_only", False) for v in binds},
+                                 {"/workdir": False, "/readonly": True})
 
     def test_compose_profiles_preserve_hardening(self):
         for profile, sandbox in ((None, None), ("", ""), ("default", "true"),

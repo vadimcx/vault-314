@@ -41,7 +41,6 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 | `/home/vault/.pi/agent` | `pi-data` volume | Persistent settings, credentials, sessions, packages, extensions and skills |
 | `/home/vault/tools` | `tools` volume | Persistent tools, dependencies and browser profile |
 | `/workdir` | `HOST_WORKDIR` bind mount | Host files: read, write and delete |
-| `/exchange` | `HOST_EXCHANGE` bind mount | Host files: read, write and delete |
 | `/readonly` | `HOST_READONLY` bind mount | Host files: read-only |
 | `/opt/pi-defaults` | Image | Mirrors `pi-defaults/` in the repository; used during initialization |
 

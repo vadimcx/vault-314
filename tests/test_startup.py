@@ -244,8 +244,8 @@ class StartupTests(unittest.TestCase):
         self.assertIn("Security: reduced", output)
         self.options.write_text(json.dumps({"missing": str(self.root / ".pi" / "agent")}))
         self.assertIn("Volumes: pi-data not mounted", self.launch(choices="c\n")[1])
-        self.options.write_text(json.dumps({"readonly": "/exchange"}))
-        self.assertIn("Workspace: /exchange not writable", self.launch(choices="c\n")[1])
+        self.options.write_text(json.dumps({"readonly": str(self.workdir)}))
+        self.assertIn("Workspace: /workdir not writable", self.launch(choices="c\n")[1])
 
     def test_storage_thresholds_and_colors(self):
         self.mock_browser()

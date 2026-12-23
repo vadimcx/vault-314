@@ -31,7 +31,6 @@ Edit these values in `.env` to point to existing absolute host folders:
 | Variable | Container path | Access |
 |---|---|---|
 | `HOST_WORKDIR` | `/workdir` | Read, write, delete |
-| `HOST_EXCHANGE` | `/exchange` | Read, write, delete |
 | `HOST_READONLY` | `/readonly` | Read-only |
 
 To use an API key, set the variable for your provider in `.env` (see [`.env.example`](.env.example)). For example, for OpenAI:

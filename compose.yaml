@@ -88,14 +88,6 @@ services:
         bind:
           create_host_path: false
 
-      # Shared exchange folder - read/write/delete
-      - type: bind
-        source: ${HOST_EXCHANGE:?Set HOST_EXCHANGE in .env}
-        target: /exchange
-        read_only: false
-        bind:
-          create_host_path: false
-
       # Reference files - read-only
       - type: bind
         source: ${HOST_READONLY:?Set HOST_READONLY in .env}
