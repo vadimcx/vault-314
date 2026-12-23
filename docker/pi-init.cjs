@@ -144,7 +144,7 @@ function installPackages(packages, retry) {
   }
   if (failed.length) {
     replaceFile(failures, tmp => fs.writeFileSync(tmp, failed.join('\n') + '\n', { flag: 'wx', mode: 0o600 }));
-    log('Retry failed packages with: docker compose exec orca pi-init pi-retry-packages');
+    log('Retry failed packages with: docker compose exec orca-workspace pi-init pi-retry-packages');
     if (retry) process.exitCode = 1;
   } else {
     fs.rmSync(failures, { force: true });

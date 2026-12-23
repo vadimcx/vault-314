@@ -5,11 +5,11 @@ Run commands from the checkout with your private `.env`.
 | Action | Command |
 |---|---|
 | Check configuration | `docker compose config --quiet` |
-| Inspect startup | `docker compose logs --tail 50 orca` |
-| Open Pi directly | `docker compose exec orca pi` |
-| Update Pi packages | `docker compose exec -w /home/vault orca pi update --extensions` |
-| Update model catalogs | `docker compose exec -w /home/vault orca pi update --models` |
-| Retry failed packages only | `docker compose exec orca pi-init pi-retry-packages` |
+| Inspect startup | `docker compose logs --tail 50 orca-workspace` |
+| Open Pi directly | `docker compose exec orca-workspace pi` |
+| Update Pi packages | `docker compose exec -w /home/vault orca-workspace pi update --extensions` |
+| Update model catalogs | `docker compose exec -w /home/vault orca-workspace pi update --models` |
+| Retry failed packages only | `docker compose exec orca-workspace pi-init pi-retry-packages` |
 | Rebuild and start | `docker compose up --build --wait` |
 
 Close active sessions before updates. To upgrade Orca, override `ORCA_VERSION` in `.env` and add the matching [release](https://github.com/stablyai/orca/releases) checksums for both Linux archives to `docker/orca-<tag>.sha256` before rebuilding.
@@ -22,7 +22,7 @@ An empty Pi volume initializes automatically. To deliberately reapply defaults, 
 
 ```sh
 docker compose stop
-docker compose run --rm -e PI_FORCE_INIT=true orca true
+docker compose run --rm -e PI_FORCE_INIT=true orca-workspace true
 docker compose up -d
 ```
 

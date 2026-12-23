@@ -1,6 +1,6 @@
 # Architecture
 
-One Compose service runs the checksum-pinned Linux Orca server and Pi as `vault:vault`. Docker provides an init process, drops all capabilities, sets `no-new-privileges` and uses its default seccomp policy.
+The `vault-314` Compose project has one `orca-workspace` service, which runs the checksum-pinned Linux Orca server and Pi as `vault:vault`. Docker provides an init process, drops all capabilities, sets `no-new-privileges` and uses its default seccomp policy.
 
 ## Startup
 

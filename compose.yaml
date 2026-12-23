@@ -1,7 +1,7 @@
-name: vault-314-orca
+name: vault-314
 
 services:
-  orca:
+  orca-workspace:
     build:
       context: .
       args:

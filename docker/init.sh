@@ -54,7 +54,7 @@ elif [ -e "$AGENT_DIR/.pi-initialized" ] || [ -L "$AGENT_DIR/.pi-initialized" ];
     if [ "$FORCE_INIT" = false ]; then
         log "Existing installation detected; skipping initialization."
         if [ ! -L "$AGENT_DIR/.pi-failed-packages" ] && [ -s "$AGENT_DIR/.pi-failed-packages" ]; then
-            log "Retry failed packages with: docker compose exec orca pi-init pi-retry-packages"
+            log "Retry failed packages with: docker compose exec orca-workspace pi-init pi-retry-packages"
         fi
         exec "$@"
     fi

@@ -27,9 +27,11 @@ class ComposeTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_single_hardened_server(self):
-        services = self.render()["services"]
-        self.assertEqual(list(services), ["orca"])
-        server = services["orca"]
+        config = self.render()
+        self.assertEqual(config["name"], "vault-314")
+        services = config["services"]
+        self.assertEqual(list(services), ["orca-workspace"])
+        server = services["orca-workspace"]
         self.assertTrue(server["init"])
         self.assertEqual(server["cap_drop"], ["ALL"])
         self.assertFalse(server.get("cap_add"))
@@ -46,7 +48,7 @@ class ComposeTests(unittest.TestCase):
         for name, email in (("", ""), ("Sample Author", "author@example.org")):
             with self.subTest(name=name):
                 identity = {"GIT_USER_NAME": name, "GIT_USER_EMAIL": email}
-                server = self.render(**identity if name else {})["services"]["orca"]
+                server = self.render(**identity if name else {})["services"]["orca-workspace"]
                 for key, value in identity.items():
                     self.assertEqual(server["environment"][key], value)
                     self.assertNotIn(key, server["build"]["args"])
@@ -55,7 +57,7 @@ class ComposeTests(unittest.TestCase):
         for port in ("6768", "7001"):
             with self.subTest(port=port):
                 config = self.render(**({} if port == "6768" else {"ORCA_PORT": port}))
-                server = config["services"]["orca"]
+                server = config["services"]["orca-workspace"]
                 published, = server["ports"]
                 self.assertEqual(published["host_ip"], "127.0.0.1")
                 self.assertEqual(str(published["published"]), port)
@@ -79,7 +81,7 @@ class ComposeTests(unittest.TestCase):
     def test_persistent_storage_and_host_access(self):
         config = self.render(AGENT_VOLUME="agent-test", TOOLS_VOLUME="tools-test",
                              ORCA_VOLUME="orca-test")
-        server = config["services"]["orca"]
+        server = config["services"]["orca-workspace"]
         mounts = server["volumes"]
         self.assertEqual(server["environment"]["UV_CACHE_DIR"], "/home/vault/tools/cache/uv")
         self.assertEqual(server["environment"]["NPM_CONFIG_CACHE"], "/home/vault/tools/cache/npm")

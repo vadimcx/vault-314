@@ -24,7 +24,7 @@ For Git commits, optionally set `GIT_USER_NAME` and `GIT_USER_EMAIL` in `.env`. 
 
 ```sh
 docker compose up --build --wait
-docker compose exec orca orca-ide pair --address 127.0.0.1
+docker compose exec orca-workspace orca-ide pair --address 127.0.0.1
 ```
 
 In Orca Desktop, paste the private link into **Settings → Remote Orca Servers → Add Server**. It grants shell access to the container and its writable mounts. On that server, choose **Browse host → Projects** (a shortcut to `/workdir`), open a project and select **Pi**.
