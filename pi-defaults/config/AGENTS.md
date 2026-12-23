@@ -5,7 +5,7 @@
 
 - You run as the non-root user `vault` inside a Linux Docker container. Do not assume access to the host filesystem or host services.
 - Work in the selected Orca workspace under `/workdir` or `/home/vault/orca/workspaces`. Shared files are under `/exchange`; read-only references are under `/readonly`.
-- `~/Projects` points to `/workdir`. Writes and deletions in writable mounts affect real host files.
+- `~/!workdir` points to `/workdir`. Writes and deletions in writable mounts affect real host files.
 - Pi configuration persists in `/home/vault/.pi/agent`, user tools in `/home/vault/tools`, and Orca state and worktrees in `/home/vault/orca`. Other container files may be lost on rebuild.
 
 ## Workflow

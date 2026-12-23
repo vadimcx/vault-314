@@ -12,7 +12,7 @@ Orca launches Pi in the chosen workspace. Pi uses the Orca CLI for tabs rendered
 
 ## Storage
 
-The `vault` account uses `/home/vault`. `AGENT_UID` and `AGENT_GID` default to `1000`. The image provides `~/Projects` as a symlink to `/workdir` for Orca’s folder picker.
+The `vault` account uses `/home/vault`. `AGENT_UID` and `AGENT_GID` default to `1000`. The image provides `~/!workdir` as a symlink to `/workdir` for Orca’s folder picker.
 
 | Volume name in `.env.example` | Mount | Contents |
 |---|---|---|

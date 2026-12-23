@@ -121,7 +121,7 @@ RUN set -eu; \
         "$HOME/.cache" \
         /workdir; \
     install -d -m 0700 "$HOME/orca"; \
-    ln -s /workdir "$HOME/Projects"; \
+    ln -s /workdir "$HOME/!workdir"; \
     chown -R vault:vault "$HOME" /workdir
 
 # ==========================================
@@ -146,7 +146,7 @@ USER vault
 RUN set -eu; \
     test "$(id -un):$(id -gn)" = vault:vault; \
     test "$(getent passwd vault | cut -d: -f6)" = "$HOME"; \
-    test "$(readlink -f "$HOME/Projects")" = /workdir; \
+    test "$(readlink -f "$HOME/!workdir")" = /workdir; \
     for cli in \
         bash \
         git gh \

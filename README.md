@@ -27,7 +27,7 @@ docker compose up --build --wait
 docker compose exec orca-workspace orca-ide pair --address 127.0.0.1
 ```
 
-In Orca Desktop, paste the private link into **Settings → Remote Orca Servers → Add Server**. It grants shell access to the container and its writable mounts. On that server, choose **Browse host → Projects** (a shortcut to `/workdir`), open a project and select **Pi**.
+In Orca Desktop, paste the private link into **Settings → Remote Orca Servers → Add Server**. It grants shell access to the container and its writable mounts. On that server, choose **Browse host → !workdir** (a shortcut to `/workdir`), open a project and select **Pi**.
 
 For [browser automation](https://orca.dev/docs/browser/overview), choose **Settings → Browser → Remote server workspaces → This device**. Keep Desktop connected. Pi uses Orca's embedded browser, not your personal browser tabs.
 
