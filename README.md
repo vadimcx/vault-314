@@ -20,6 +20,8 @@ Set three **existing absolute paths** in `.env`:
 
 Keep references outside writable folders. On Linux, match `AGENT_UID` and `AGENT_GID` to your user if needed. Set a provider key in `.env` or use `/login` in Pi.
 
+For Git commits, optionally set `GIT_USER_NAME` and `GIT_USER_EMAIL` in `.env`. These are container defaults, not login credentials. Repository settings take precedence. Run `docker compose up -d` after changing them.
+
 ```sh
 docker compose up --build --wait
 docker compose exec orca orca-ide pair --address 127.0.0.1

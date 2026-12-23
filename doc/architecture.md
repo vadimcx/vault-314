@@ -4,7 +4,7 @@ One Compose service runs the checksum-pinned Linux Orca server and Pi as `agent`
 
 ## Startup
 
-1. [`pi-init`](../docker/init.sh) checks switches and volume access. Empty Pi storage initializes once; nonempty storage is preserved unless explicitly reinitialized.
+1. [`pi-init`](../docker/init.sh) checks switches and volume access and applies nonempty `GIT_USER_NAME` and `GIT_USER_EMAIL` to the container’s `~/.gitconfig` on every start. Empty Pi storage initializes once; nonempty storage is preserved unless explicitly reinitialized.
 2. [`pi-init.cjs`](../docker/pi-init.cjs) validates enabled [defaults](../pi-defaults/) before copying files and installing packages. It skips symlinks and file/directory conflicts. Interrupted first setup retries automatically; package failures are recorded for [manual retry](documentation.md).
 3. The entrypoint executes `orca-ide serve` in the foreground. `docker compose up --wait` waits for its TCP listener, published only on host loopback (default port 6768). Pairing is manual; no link is printed at startup.
 

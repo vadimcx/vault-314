@@ -42,6 +42,15 @@ class ComposeTests(unittest.TestCase):
         for line in sums:
             self.assertRegex(line, r"^[0-9a-f]{64}  ")
 
+    def test_git_identity_is_optional_and_runtime_only(self):
+        for name, email in (("", ""), ("Sample Author", "author@example.org")):
+            with self.subTest(name=name):
+                identity = {"GIT_USER_NAME": name, "GIT_USER_EMAIL": email}
+                server = self.render(**identity if name else {})["services"]["orca"]
+                for key, value in identity.items():
+                    self.assertEqual(server["environment"][key], value)
+                    self.assertNotIn(key, server["build"]["args"])
+
     def test_local_pairing_and_readiness_use_server_port(self):
         for port in ("6768", "7001"):
             with self.subTest(port=port):
