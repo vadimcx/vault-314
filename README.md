@@ -31,6 +31,17 @@ In Orca Desktop, paste the private link into **Settings → Remote Orca Servers 
 
 For [browser automation](https://orca.dev/docs/browser/overview), choose **Settings → Browser → Remote server workspaces → This device**. Keep Desktop connected. Pi uses Orca's embedded browser, not your personal browser tabs.
 
+## Personal Orca defaults
+
+The example [configuration](.env.example) disables optional server telemetry and seeds fresh Orca profiles with Pi as the only visible agent, chat and agent hooks. Existing profiles are left alone. To apply the configured defaults to an existing profile, update the container's environment first:
+
+```sh
+docker compose up -d --wait
+docker compose exec orca-workspace orca-defaults --force
+```
+
+MCP JSON adds only missing named servers; keep secrets out of it. Orca manages folder trust. If the server-side browser is unavailable, setup retries on the next start. A deferred `--force` can replace an existing browser default only if the requested profile is unchanged.
+
 ## Daily use
 
 ```sh

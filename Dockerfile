@@ -175,7 +175,10 @@ RUN set -eu; \
 USER root
 COPY docker/init.sh /usr/local/bin/pi-init
 COPY docker/pi-init.cjs /usr/local/bin/pi-init.cjs
-RUN sed -i 's/\r$//' /usr/local/bin/pi-init && chmod +x /usr/local/bin/pi-init
+COPY docker/orca-defaults.cjs /usr/local/bin/orca-defaults
+RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/orca-defaults && \
+    chmod +x /usr/local/bin/pi-init /usr/local/bin/orca-defaults && \
+    orca-defaults --help >/dev/null
 COPY pi-defaults/ /opt/pi-defaults/
 
 USER vault

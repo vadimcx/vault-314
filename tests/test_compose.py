@@ -44,6 +44,19 @@ class ComposeTests(unittest.TestCase):
         for line in sums:
             self.assertRegex(line, r"^[0-9a-f]{64}  ")
 
+    def test_personal_orca_defaults(self):
+        server = self.render()["services"]["orca-workspace"]
+        expected = {
+            "ORCA_TELEMETRY_DISABLED": "1",
+            "ORCA_DEFAULT_AGENT": "pi",
+            "ORCA_ENABLED_AGENTS": "pi",
+            "ORCA_AGENT_SURFACE": "chat",
+            "ORCA_AGENT_STATUS_HOOKS": "true",
+            "ORCA_BROWSER_DEFAULT_PROFILE": "default",
+            "ORCA_MCP_SERVERS_JSON": "[]",
+        }
+        self.assertEqual({key: server["environment"][key] for key in expected}, expected)
+
     def test_git_identity_is_optional_and_runtime_only(self):
         for name, email in (("", ""), ("Sample Author", "author@example.org")):
             with self.subTest(name=name):

@@ -10,7 +10,10 @@ Run commands from the checkout with your private `.env`.
 | Update Pi packages | `docker compose exec -w /home/vault orca-workspace pi update --extensions` |
 | Update model catalogs | `docker compose exec -w /home/vault orca-workspace pi update --models` |
 | Retry failed packages only | `docker compose exec orca-workspace pi-init pi-retry-packages` |
+| Apply Orca defaults to an existing profile | `docker compose exec orca-workspace orca-defaults --force` |
 | Rebuild and start | `docker compose up --build --wait` |
+
+Recreate the service after editing `.env` so the Orca defaults command sees the new values. The command overwrites only the configured agent settings and browser default, and adds missing MCP servers without replacing existing entries.
 
 Close active sessions before updates. To upgrade Orca, override `ORCA_VERSION` in `.env` and add the matching [release](https://github.com/stablyai/orca/releases) checksums for both Linux archives to `docker/orca-<tag>.sha256` before rebuilding.
 

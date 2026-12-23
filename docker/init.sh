@@ -46,7 +46,14 @@ if [ -n "${GIT_USER_EMAIL:-}" ]; then
     git config --file "$HOME/.gitconfig" user.email "$GIT_USER_EMAIL"
 fi
 
-# Keep ordinary starts fast: no Node helper or package work on the skip path.
+start() {
+    if [ "${1:-}" = orca-ide ] && [ "${2:-}" = serve ] && orca-defaults --prepare; then
+        orca-defaults &
+    fi
+    exec "$@"
+}
+
+# Skip Pi package and template work on ordinary starts.
 mode=init
 if [ "${1:-}" = pi-retry-packages ]; then
     mode=retry
@@ -56,7 +63,7 @@ elif [ -e "$AGENT_DIR/.pi-initialized" ] || [ -L "$AGENT_DIR/.pi-initialized" ];
         if [ ! -L "$AGENT_DIR/.pi-failed-packages" ] && [ -s "$AGENT_DIR/.pi-failed-packages" ]; then
             log "Retry failed packages with: docker compose exec orca-workspace pi-init pi-retry-packages"
         fi
-        exec "$@"
+        start "$@"
     fi
 elif [ ! -d "$AGENT_DIR" ]; then
     mode=first
@@ -69,11 +76,11 @@ else
         log "Retrying incomplete first initialization."
     elif [ "$FORCE_INIT" = false ]; then
         log "Existing agent data detected; skipping initialization. Use PI_FORCE_INIT=true to update explicitly."
-        exec "$@"
+        start "$@"
     fi
 fi
 
 # Reserve stdout for the requested command, including during package installs.
 node "$(dirname "$0")/pi-init.cjs" "$mode" >&2
 if [ "$mode" = retry ]; then exit 0; fi
-exec "$@"
+start "$@"

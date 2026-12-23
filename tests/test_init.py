@@ -240,6 +240,17 @@ class InitTests(unittest.TestCase):
                              {"settings.json", "models.json"})
             self.assertTrue((self.agent / "AGENTS.md").is_file())
 
+    def test_orca_defaults_start_with_server(self):
+        for name in ("orca-defaults", "orca-ide"):
+            executable = self.bin / name
+            executable.write_text(f'#!/bin/sh\nprintf "%s %s\\n" "{name}" "$*" >> "$HOME/orca-starts"\n')
+            executable.chmod(0o755)
+        result = self.run_init("orca-ide", "serve")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        prepare, *commands = (self.home / "orca-starts").read_text().splitlines()
+        self.assertEqual(prepare, "orca-defaults --prepare")
+        self.assertCountEqual(commands, ["orca-defaults ", "orca-ide serve"])
+
     def test_entrypoint_is_directly_executable(self):
         entrypoint = self.root / "pi-init"
         shutil.copyfile(SCRIPT, entrypoint)
