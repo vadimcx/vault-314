@@ -1,10 +1,7 @@
-name: vault-314
+name: vault-314-orca
 
 services:
-  pi:
-    # ==========================================
-    # Build configuration
-    # ==========================================
+  orca:
     build:
       context: .
       args:
@@ -13,90 +10,69 @@ services:
         NPM_VERSION: ${NPM_VERSION:?Missing NPM_VERSION}
         UV_VERSION: ${UV_VERSION:?Missing UV_VERSION}
         PI_VERSION: ${PI_VERSION:?Missing PI_VERSION}
-        PLAYWRIGHT_MCP_VERSION: ${PLAYWRIGHT_MCP_VERSION:?Missing PLAYWRIGHT_MCP_VERSION}
+        ORCA_VERSION: ${ORCA_VERSION:-v1.4.319}
         AGENT_UID: "${AGENT_UID:-1000}"
         AGENT_GID: "${AGENT_GID:-1000}"
 
-    image: ${COMPOSE_PROJECT_NAME:-vault-314}:local
-
-    # ==========================================
-    # Runtime
-    # ==========================================
-    extends:
-      file: ./docker/seccomp/profiles.yaml
-      service: ${BROWSER_SECCOMP_PROFILE:-default}
+    hostname: orca
     init: true
     cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
+    security_opt: ["no-new-privileges:true"]
     cpus: "${CPU_LIMIT:-4}"
     mem_limit: "${MEMORY_LIMIT:-8g}"
     pids_limit: ${PIDS_LIMIT:-1024}
-    shm_size: "${SHM_SIZE:-1g}"
-    stdin_open: true
-    tty: true
 
-    # ==========================================
-    # Environment variables
-    # ==========================================
+    # Bind inside the container, but publish only to the host's loopback.
+    ports:
+      - "127.0.0.1:${ORCA_PORT:-6768}:${ORCA_PORT:-6768}"
+    command:
+      - orca-ide
+      - serve
+      - --bind
+      - 0.0.0.0
+      - --port
+      - "${ORCA_PORT:-6768}"
+      - --pairing-address
+      - 127.0.0.1
+      - --no-pairing
+      - --refuse-public
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/127.0.0.1/${ORCA_PORT:-6768}"]
+      interval: 10s
+      start_period: 5m
+
     environment:
-      # Chromium sandbox (independent of Docker isolation)
-      PLAYWRIGHT_MCP_SANDBOX: "${PLAYWRIGHT_MCP_SANDBOX:-true}"
-
-      # Initialization
       PI_FORCE_INIT: ${PI_FORCE_INIT:-false}
       PI_DEFAULT_PACKAGES_ON_INIT: ${PI_DEFAULT_PACKAGES_ON_INIT:-true}
       PI_CUSTOM_EXTENSIONS_ON_INIT: ${PI_CUSTOM_EXTENSIONS_ON_INIT:-true}
       PI_CUSTOM_SKILLS_ON_INIT: ${PI_CUSTOM_SKILLS_ON_INIT:-true}
       PI_GLOBAL_AGENTS_ON_INIT: ${PI_GLOBAL_AGENTS_ON_INIT:-true}
-      PI_DEFAULT_MCP_ON_INIT: ${PI_DEFAULT_MCP_ON_INIT:-true}
       PI_DEFAULT_MODELS_ON_INIT: ${PI_DEFAULT_MODELS_ON_INIT:-true}
       PI_DEFAULT_SETTINGS_ON_INIT: ${PI_DEFAULT_SETTINGS_ON_INIT:-true}
 
-      # Persistent package caches
-      UV_CACHE_DIR: /home/pi/tools/cache/uv
-      NPM_CONFIG_CACHE: /home/pi/tools/cache/npm
-
-      # Optional provider API keys.
-      # OAuth login is also available where supported.
+      UV_CACHE_DIR: /home/vault/tools/cache/uv
+      NPM_CONFIG_CACHE: /home/vault/tools/cache/npm
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       ZAI_API_KEY: ${ZAI_API_KEY:-}
-
       # Bound only to opencode-go through models.json.
-      # Do not pass OPENCODE_API_KEY.
       OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
 
-    # ==========================================
-    # Persistent volumes and host access
-    # ==========================================
     volumes:
-      # Pi configuration, OAuth, extensions,
-      # skills, MCP and provider settings
-      - agent-data:/home/pi/.pi/agent
-
-      # User tools, Python runtimes,
-      # package caches and browser profiles
-      - tools:/home/pi/tools
-
-      # Host projects - read/write/delete
+      - agent-data:/home/vault/.pi/agent
+      - tools:/home/vault/tools
+      - orca-data:/home/vault/orca
       - type: bind
         source: ${HOST_WORKDIR:?Set HOST_WORKDIR in .env}
         target: /workdir
-        read_only: false
         bind:
           create_host_path: false
-
-      # Shared exchange folder - read/write/delete
       - type: bind
         source: ${HOST_EXCHANGE:?Set HOST_EXCHANGE in .env}
         target: /exchange
-        read_only: false
         bind:
           create_host_path: false
-
-      # Reference files - read-only
       - type: bind
         source: ${HOST_READONLY:?Set HOST_READONLY in .env}
         target: /readonly
@@ -104,12 +80,10 @@ services:
         bind:
           create_host_path: false
 
-# ==========================================
-# Persistent Docker volumes
-# ==========================================
 volumes:
   agent-data:
-    name: ${AGENT_VOLUME:-agent-data}
-
+    name: ${AGENT_VOLUME:-${COMPOSE_PROJECT_NAME}-agent-data}
   tools:
-    name: ${TOOLS_VOLUME:-tools}
+    name: ${TOOLS_VOLUME:-${COMPOSE_PROJECT_NAME}-tools}
+  orca-data:
+    name: ${ORCA_VOLUME:-${COMPOSE_PROJECT_NAME}-orca-data}

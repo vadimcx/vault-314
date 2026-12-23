@@ -12,7 +12,6 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / "docker" / "init.sh"
 DEFAULT_FILE_SWITCHES = {
     "AGENTS.md": "PI_GLOBAL_AGENTS_ON_INIT",
-    "mcp.json": "PI_DEFAULT_MCP_ON_INIT",
     "models.json": "PI_DEFAULT_MODELS_ON_INIT",
     "settings.json": "PI_DEFAULT_SETTINGS_ON_INIT",
 }
@@ -32,7 +31,6 @@ class InitTests(unittest.TestCase):
             folder.mkdir(parents=True)
         (self.defaults / "config" / "settings.json").write_text(
             json.dumps({"theme": "default", "nested": {"a": 1, "b": 2}, "items": [1]}))
-        (self.defaults / "config" / "mcp.json").write_text('{"servers":{"browser":{"enabled":true}}}')
         (self.defaults / "config" / "models.json").write_text('{"providers":{"example":{}}}\n')
         (self.defaults / "config" / "AGENTS.md").write_text("Default global instructions\n")
         (self.defaults / "custom-extensions" / "sample.ts").write_text("default extension\n")
@@ -179,24 +177,29 @@ class InitTests(unittest.TestCase):
         self.assertIn("Invalid PI_FORCE_INIT", result.stderr)
         self.assertFalse(self.agent.exists())
 
-    def test_browser_sandbox_defaults_on_and_validates_before_initialization(self):
-        self.env["PI_FORCE_INIT"] = "false"
-        self.env["PI_DEFAULT_PACKAGES_ON_INIT"] = "false"
-        self.env["PLAYWRIGHT_MCP_SANDBOX"] = "invalid"
+    def test_orca_volume_checked_before_initialization(self):
+        orca = self.home / "orca"
+        orca.write_text("not a directory")
         result = self.run_init()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Invalid PLAYWRIGHT_MCP_SANDBOX", result.stderr)
+        self.assertIn(str(orca), result.stderr)
         self.assertFalse(self.agent.exists())
+        self.assertFalse((self.home / "pi-calls").exists())
 
-        for value in (None, "false", "true"):
-            with self.subTest(value=value):
-                if value is None:
-                    self.env.pop("PLAYWRIGHT_MCP_SANDBOX")
-                else:
-                    self.env["PLAYWRIGHT_MCP_SANDBOX"] = value
-                result = self.run_init("printenv", "PLAYWRIGHT_MCP_SANDBOX")
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), value or "true")
+    def test_bundled_defaults_leave_orca_state_untouched(self):
+        self.env.update(PI_DEFAULTS_DIR=str(SCRIPT.parents[1] / "pi-defaults"),
+                        PI_FORCE_INIT="false", PI_DEFAULT_PACKAGES_ON_INIT="false")
+        state = self.home / "orca" / "state"
+        state.mkdir(parents=True)
+        identity = state / "identity"
+        identity.write_text("original")
+        for _ in range(2):
+            result = self.run_init()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(identity.read_text(), "original")
+            self.assertEqual({p.name for p in self.agent.glob("*.json")},
+                             {"settings.json", "models.json"})
+            self.assertTrue((self.agent / "AGENTS.md").is_file())
 
     def test_entrypoint_is_directly_executable(self):
         entrypoint = self.root / "pi-init"
@@ -244,7 +247,7 @@ class InitTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("COMMAND_EXECUTED", result.stdout)
         self.assertEqual((self.agent / "extensions" / "sample.ts").read_text(), "default extension\n")
-        self.assertTrue((self.home / "tools" / "browser").is_dir())
+        self.assertTrue((self.home / "tools" / "bin").is_dir())
         self.assertEqual((self.home / "pi-calls").read_text(), "install npm:example@1\n")
         settings = json.loads((self.agent / "settings.json").read_text())
         settings["packages"] = ["npm:example@1"]
@@ -385,9 +388,6 @@ class InitTests(unittest.TestCase):
         (self.agent / "models.json").symlink_to(missing)
         (self.agent / "AGENTS.md").mkdir()
         (self.agent / "AGENTS.md" / "keep.txt").write_text("keep\n")
-        source = self.defaults / "config" / "mcp.json"
-        source.unlink()
-        source.symlink_to(external)
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.agent / "settings.json").is_symlink())
@@ -395,7 +395,14 @@ class InitTests(unittest.TestCase):
         self.assertTrue((self.agent / "models.json").is_symlink())
         self.assertFalse(missing.exists())
         self.assertEqual((self.agent / "AGENTS.md" / "keep.txt").read_text(), "keep\n")
-        self.assertFalse((self.agent / "mcp.json").exists())
+
+    def test_default_file_source_symlinks_are_skipped(self):
+        source = self.defaults / "config" / "models.json"
+        source.unlink()
+        source.symlink_to(self.defaults / "config" / "settings.json")
+        result = self.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.agent / "models.json").exists())
 
     def test_skills_overwrite_recursively_including_entire_json_and_preserve_unrelated_files(self):
         source = self.defaults / "custom-skills" / "sample"
@@ -751,12 +758,12 @@ class InitTests(unittest.TestCase):
                 template.unlink()
 
     def test_disabled_steps_ignore_invalid_sources(self):
-        self.env.update(PI_DEFAULT_PACKAGES_ON_INIT="false", PI_DEFAULT_MCP_ON_INIT="false")
+        self.env.update(PI_DEFAULT_PACKAGES_ON_INIT="false", PI_DEFAULT_MODELS_ON_INIT="false")
         (self.defaults / "packages.txt").write_text("bad source")
-        (self.defaults / "config" / "mcp.json").write_text("invalid JSON")
+        (self.defaults / "config" / "models.json").write_text("invalid JSON")
         result = self.run_init()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.agent / "mcp.json").exists())
+        self.assertFalse((self.agent / "models.json").exists())
         self.assertTrue((self.agent / "settings.json").exists())
 
     def test_inaccessible_tools_volume_fails_before_configuration_changes(self):

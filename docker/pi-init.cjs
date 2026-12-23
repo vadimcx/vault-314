@@ -4,7 +4,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 
-const home = process.env.HOME || '/home/pi';
+const home = process.env.HOME || '/home/vault';
 const agent = path.join(home, '.pi/agent');
 const defaults = process.env.PI_DEFAULTS_DIR || '/opt/pi-defaults';
 const pending = path.join(agent, '.pi-initializing');
@@ -64,7 +64,6 @@ function planDefaults() {
   const config = path.join(defaults, 'config');
   const templates = {
     'AGENTS.md': 'PI_GLOBAL_AGENTS_ON_INIT',
-    'mcp.json': 'PI_DEFAULT_MCP_ON_INIT',
     'models.json': 'PI_DEFAULT_MODELS_ON_INIT',
     'settings.json': 'PI_DEFAULT_SETTINGS_ON_INIT',
   };
@@ -145,7 +144,7 @@ function installPackages(packages, retry) {
   }
   if (failed.length) {
     replaceFile(failures, tmp => fs.writeFileSync(tmp, failed.join('\n') + '\n', { flag: 'wx', mode: 0o600 }));
-    log('Retry failed packages with: docker compose run --rm pi pi-retry-packages');
+    log('Retry failed packages with: docker compose exec orca pi-init pi-retry-packages');
     if (retry) process.exitCode = 1;
   } else {
     fs.rmSync(failures, { force: true });
@@ -159,7 +158,7 @@ function initialize(mode) {
 
   fs.mkdirSync(agent, { recursive: true });
   if (mode === 'first') fs.writeFileSync(pending, 'first-setup\n', { flag: 'wx', mode: 0o600 });
-  for (const dir of ['bin', 'browser', 'python']) {
+  for (const dir of ['bin', 'python']) {
     fs.mkdirSync(path.join(home, 'tools', dir), { recursive: true });
   }
   applyDefaults(plan);

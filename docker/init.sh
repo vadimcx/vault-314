@@ -1,8 +1,10 @@
 #!/bin/sh
 set -eu
 
-AGENT_DIR="${HOME:-/home/pi}/.pi/agent"
-TOOLS_DIR="${HOME:-/home/pi}/tools"
+export HOME="${HOME:-/home/vault}"
+AGENT_DIR="$HOME/.pi/agent"
+TOOLS_DIR="$HOME/tools"
+ORCA_DIR="$HOME/orca"
 FORCE_INIT="${PI_FORCE_INIT:-false}"
 
 log() {
@@ -20,19 +22,15 @@ validate_boolean PI_DEFAULT_PACKAGES_ON_INIT "${PI_DEFAULT_PACKAGES_ON_INIT:-tru
 validate_boolean PI_CUSTOM_EXTENSIONS_ON_INIT "${PI_CUSTOM_EXTENSIONS_ON_INIT:-true}"
 validate_boolean PI_CUSTOM_SKILLS_ON_INIT "${PI_CUSTOM_SKILLS_ON_INIT:-true}"
 validate_boolean PI_GLOBAL_AGENTS_ON_INIT "${PI_GLOBAL_AGENTS_ON_INIT:-true}"
-validate_boolean PI_DEFAULT_MCP_ON_INIT "${PI_DEFAULT_MCP_ON_INIT:-true}"
 validate_boolean PI_DEFAULT_MODELS_ON_INIT "${PI_DEFAULT_MODELS_ON_INIT:-true}"
 validate_boolean PI_DEFAULT_SETTINGS_ON_INIT "${PI_DEFAULT_SETTINGS_ON_INIT:-true}"
 validate_boolean PI_FORCE_INIT "$FORCE_INIT"
 
-# Also default to sandboxed Chromium when running the image without Compose.
-export PLAYWRIGHT_MCP_SANDBOX="${PLAYWRIGHT_MCP_SANDBOX:-true}"
-validate_boolean PLAYWRIGHT_MCP_SANDBOX "$PLAYWRIGHT_MCP_SANDBOX"
-# Chromium can abort when the host blocks sandboxing. Keep dumps off host mounts.
+# Keep crash dumps off host mounts.
 ulimit -S -c 0
 
 # Never change ownership of mounted data at runtime.
-for dir in "$AGENT_DIR" "$TOOLS_DIR"; do
+for dir in "$AGENT_DIR" "$TOOLS_DIR" "$ORCA_DIR"; do
     if [ ! -e "$dir" ] && [ ! -L "$dir" ]; then continue; fi
     if [ -L "$dir" ] || [ ! -d "$dir" ] || [ ! -r "$dir" ] || [ ! -w "$dir" ] || [ ! -x "$dir" ]; then
         log "Cannot access $dir. Check AGENT_UID, AGENT_GID and volume permissions."
@@ -48,7 +46,7 @@ elif [ -e "$AGENT_DIR/.pi-initialized" ] || [ -L "$AGENT_DIR/.pi-initialized" ];
     if [ "$FORCE_INIT" = false ]; then
         log "Existing installation detected; skipping initialization."
         if [ ! -L "$AGENT_DIR/.pi-failed-packages" ] && [ -s "$AGENT_DIR/.pi-failed-packages" ]; then
-            log "Retry failed packages with: docker compose run --rm pi pi-retry-packages"
+            log "Retry failed packages with: docker compose exec orca pi-init pi-retry-packages"
         fi
         exec "$@"
     fi

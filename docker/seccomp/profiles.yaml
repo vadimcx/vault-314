@@ -1,7 +1,0 @@
-# Only the selected service fragment is inherited by pi. Paths are relative
-# to the top-level Compose project. No override means the engine's own policy.
-services:
-  default: {}
-  playwright:
-    security_opt:
-      - seccomp=./docker/seccomp/playwright.json

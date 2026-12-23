@@ -23,7 +23,7 @@ ARG TARGETARCH
 # System dependencies
 # ==========================================
 # Keep downloaded archives in BuildKit, not in the final image. Restore the
-# base image's APT cleanup policy after Playwright installs its dependencies.
+# base image's APT cleanup policy after installing dependencies.
 RUN --mount=type=cache,id=vault-apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
     --mount=type=cache,id=vault-apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=locked \
     set -eu; \
@@ -50,8 +50,11 @@ RUN --mount=type=cache,id=vault-apt-lists-${TARGETARCH},target=/var/lib/apt/list
     ripgrep \
     unzip \
     xz-utils \
-    zip \
-    && ln -sf /usr/bin/fdfind /usr/local/bin/fd
+    zip; \
+    ln -sf /usr/bin/fdfind /usr/local/bin/fd; \
+    if [ -f /tmp/docker-clean ]; then \
+        mv /tmp/docker-clean /etc/apt/apt.conf.d/docker-clean; \
+    fi
 
 # ==========================================
 # Node.js and npm
@@ -63,33 +66,20 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 # ==========================================
-# Microsoft Playwright MCP
+# Orca server (includes its own Node runtime)
 # ==========================================
-ARG PLAYWRIGHT_MCP_VERSION
+ARG ORCA_VERSION
+COPY docker/orca-${ORCA_VERSION}.sha256 /tmp/orca.sha256
+RUN set -eu; \
+    case "$TARGETARCH" in amd64) arch=x64 ;; arm64) arch=arm64 ;; *) exit 1 ;; esac; \
+    cd /tmp; archive="orca-server-linux-$arch.tar.gz"; \
+    curl -fsSL --retry 3 -o "$archive" "https://github.com/stablyai/orca/releases/download/$ORCA_VERSION/$archive"; \
+    sha256sum --check --strict --ignore-missing orca.sha256; \
+    mkdir -p /opt/orca-server; \
+    tar -xzf "$archive" -C /opt/orca-server --strip-components=1 --no-same-owner; \
+    rm "$archive" orca.sha256
 
-RUN --mount=type=cache,target=/root/.npm \
-    npm install -g --ignore-scripts --no-fund "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}"
-
-# ==========================================
-# Headless Chromium
-# ==========================================
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-
-# Resolve the Playwright version used by MCP
-# rather than installing an independent version.
-RUN --mount=type=cache,id=vault-apt-lists-${TARGETARCH},target=/var/lib/apt/lists,sharing=locked \
-    --mount=type=cache,id=vault-apt-cache-${TARGETARCH},target=/var/cache/apt,sharing=locked \
-    set -eu; \
-    playwright_cli="$(node -p \
-        'require("node:path").join(require("node:path").dirname(require("node:module").createRequire(process.argv[1]).resolve("playwright/package.json")), "cli.js")' \
-        "$(npm root -g)/@playwright/mcp/package.json")"; \
-    node "$playwright_cli" install --with-deps --no-shell chromium; \
-    chmod -R a+rX /opt/ms-playwright; \
-    if [ -f /tmp/docker-clean ]; then \
-        mv /tmp/docker-clean /etc/apt/apt.conf.d/docker-clean; \
-    fi
-
-# Keep frequent tool updates downstream of the browser download.
+# Pi and uv
 ARG PI_VERSION
 
 RUN --mount=type=cache,target=/root/.npm \
@@ -102,6 +92,7 @@ COPY --from=uv-runtime /uv /uvx /usr/local/bin/
 # ==========================================
 ARG AGENT_UID=1000
 ARG AGENT_GID=1000
+ENV HOME=/home/vault
 
 # Reuse Ubuntu's default account if necessary, never a system account.
 RUN set -eu; \
@@ -116,33 +107,34 @@ RUN set -eu; \
         *) echo "AGENT_GID $AGENT_GID is already in use." >&2; exit 1 ;; \
     esac; \
     case "$(getent passwd "$AGENT_UID" | cut -d: -f1)" in \
-        '') useradd -l -m -u "$AGENT_UID" -g pi -d /home/pi -s /bin/bash agent ;; \
-        ubuntu) usermod -l agent -g pi -d /home/pi -m -s /bin/bash ubuntu ;; \
-        agent) usermod -g pi -d /home/pi -m -s /bin/bash agent ;; \
+        '') useradd -l -m -u "$AGENT_UID" -g pi -d "$HOME" -s /bin/bash agent ;; \
+        ubuntu) usermod -l agent -g pi -d "$HOME" -m -s /bin/bash ubuntu ;; \
+        agent) usermod -g pi -d "$HOME" -m -s /bin/bash agent ;; \
         *) echo "AGENT_UID $AGENT_UID is already in use." >&2; exit 1 ;; \
     esac; \
     [ "$(id -u agent)" = "$AGENT_UID" ] && [ "$(id -g agent)" = "$AGENT_GID" ] || exit 1; \
     mkdir -p \
-        /home/pi/.pi/agent \
-        /home/pi/tools/bin \
-        /home/pi/tools/browser \
-        /home/pi/tools/python/uv-tools \
-        /home/pi/tools/python/uv-python \
-        /home/pi/.cache \
+        "$HOME/.pi/agent" \
+        "$HOME/tools/bin" \
+        "$HOME/tools/python/uv-tools" \
+        "$HOME/tools/python/uv-python" \
+        "$HOME/.cache" \
         /workdir; \
-    chown -R agent:pi /home/pi /workdir
+    install -d -m 0700 "$HOME/orca"; \
+    ln -s /workdir "$HOME/Projects"; \
+    chown -R agent:pi "$HOME" /workdir
 
 # ==========================================
 # Runtime environment
 # ==========================================
-ENV HOME=/home/pi \
-    NPM_CONFIG_PREFIX=/home/pi/tools \
-    GH_CONFIG_DIR=/home/pi/.pi/agent/gh \
-    UV_TOOL_BIN_DIR=/home/pi/tools/bin \
-    UV_TOOL_DIR=/home/pi/tools/python/uv-tools \
-    UV_PYTHON_INSTALL_DIR=/home/pi/tools/python/uv-python \
+ENV NPM_CONFIG_PREFIX=${HOME}/tools \
+    GH_CONFIG_DIR=${HOME}/.pi/agent/gh \
+    UV_TOOL_BIN_DIR=${HOME}/tools/bin \
+    UV_TOOL_DIR=${HOME}/tools/python/uv-tools \
+    UV_PYTHON_INSTALL_DIR=${HOME}/tools/python/uv-python \
     UV_LINK_MODE=copy \
-    PATH="/home/pi/tools/bin:${PATH}"
+    ORCA_USER_DATA_PATH=${HOME}/orca/state \
+    PATH="/opt/orca-server/bin:${HOME}/tools/bin:${PATH}"
 
 WORKDIR /workdir
 
@@ -152,6 +144,8 @@ USER agent
 # Verify required tools as runtime user
 # ==========================================
 RUN set -eu; \
+    test "$(getent passwd agent | cut -d: -f6)" = "$HOME"; \
+    test "$(readlink -f "$HOME/Projects")" = /workdir; \
     for cli in \
         bash \
         git gh \
@@ -163,7 +157,7 @@ RUN set -eu; \
         pdftotext pdfinfo pdftoppm pdfimages \
         ps pgrep pkill free \
         tar zip unzip xz unxz \
-        pi playwright-mcp; \
+        pi orca-ide; \
     do \
         command -v "$cli" >/dev/null || { \
             echo "Missing required CLI: $cli" >&2; \
@@ -174,18 +168,15 @@ RUN set -eu; \
         "$cli" --version; \
     done; \
     pdftotext -v; \
-    playwright-mcp --help >/dev/null
+    orca-ide serve --help >/dev/null
 
 # Copy frequently edited files last so they don't invalidate tool checks.
 USER root
 COPY docker/init.sh /usr/local/bin/pi-init
 COPY docker/pi-init.cjs /usr/local/bin/pi-init.cjs
-COPY docker/startup.sh /usr/local/bin/pi-startup
-COPY docker/browser-status.cjs docker/system-checks.cjs /usr/local/bin/
-RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/pi-startup \
-    && chmod +x /usr/local/bin/pi-init /usr/local/bin/pi-startup
+RUN sed -i 's/\r$//' /usr/local/bin/pi-init && chmod +x /usr/local/bin/pi-init
 COPY pi-defaults/ /opt/pi-defaults/
 
 USER agent
 ENTRYPOINT ["/usr/local/bin/pi-init"]
-CMD ["/usr/local/bin/pi-startup"]
+CMD ["orca-ide", "serve", "--no-pairing", "--refuse-public"]

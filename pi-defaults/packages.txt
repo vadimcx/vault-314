@@ -1,6 +1,6 @@
 # Pi packages (extensions, skills, prompts, themes)
 
-# Latest npm releases (updatable from the start menu)
+# Latest npm releases (update with pi update --extensions)
 npm:pi-web-access
 npm:pi-subagents
 npm:@juicesharp/rpiv-ask-user-question
