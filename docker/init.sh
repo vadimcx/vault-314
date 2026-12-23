@@ -6,6 +6,7 @@ AGENT_DIR="$HOME/.pi/agent"
 TOOLS_DIR="$HOME/tools"
 ORCA_DIR="$HOME/orca"
 FORCE_INIT="${PI_FORCE_INIT:-false}"
+ORCA_FORCE_INIT="${ORCA_FORCE_INIT:-false}"
 
 log() {
     printf '[pi-init] %s\n' "$*" >&2
@@ -25,6 +26,7 @@ validate_boolean PI_GLOBAL_AGENTS_ON_INIT "${PI_GLOBAL_AGENTS_ON_INIT:-true}"
 validate_boolean PI_DEFAULT_MODELS_ON_INIT "${PI_DEFAULT_MODELS_ON_INIT:-true}"
 validate_boolean PI_DEFAULT_SETTINGS_ON_INIT "${PI_DEFAULT_SETTINGS_ON_INIT:-true}"
 validate_boolean PI_FORCE_INIT "$FORCE_INIT"
+validate_boolean ORCA_FORCE_INIT "$ORCA_FORCE_INIT"
 
 # Keep crash dumps off host mounts.
 ulimit -S -c 0
@@ -48,7 +50,11 @@ fi
 
 start() {
     if [ "${1:-}" = orca-ide ] && [ "${2:-}" = serve ] && orca-defaults --prepare; then
-        orca-defaults &
+        if [ "$ORCA_FORCE_INIT" = true ]; then
+            orca-defaults --force &
+        else
+            orca-defaults &
+        fi
     fi
     exec "$@"
 }

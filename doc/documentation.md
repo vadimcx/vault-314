@@ -13,7 +13,7 @@ Run commands from the checkout with your private `.env`.
 | Apply Orca defaults to an existing profile | `docker compose exec orca-workspace orca-defaults --force` |
 | Rebuild and start | `docker compose up --build --wait` |
 
-Recreate the service after editing `.env` so the Orca defaults command sees the new values. The command overwrites only the configured agent settings and browser default, and adds missing MCP servers without replacing existing entries.
+Recreate the service after editing `.env`. `ORCA_FORCE_INIT=true` runs `orca-defaults --force` on every server start. It overwrites only the configured agent settings and browser default, and adds missing MCP servers without replacing existing entries. This is separate from `PI_FORCE_INIT` and does not reset pairings, sessions or volumes.
 
 Close active sessions before updates. To upgrade Orca, override `ORCA_VERSION` in `.env` and add the matching [release](https://github.com/stablyai/orca/releases) checksums for both Linux archives to `docker/orca-<tag>.sha256` before rebuilding.
 

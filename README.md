@@ -33,7 +33,7 @@ For [browser automation](https://orca.dev/docs/browser/overview), choose **Setti
 
 ## Personal Orca defaults
 
-The example [configuration](.env.example) disables optional server telemetry and seeds fresh Orca profiles with Pi as the only visible agent, chat and agent hooks. Existing profiles are left alone. To apply the configured defaults to an existing profile, update the container's environment first:
+The example [configuration](.env.example) disables optional server telemetry and seeds fresh Orca profiles with Pi as the only visible agent, chat and agent hooks. Keep `ORCA_FORCE_INIT=false` to preserve existing settings. Set it to `true` to reapply the configured Orca defaults on every server start. For a one-time application, leave it off and run:
 
 ```sh
 docker compose up -d --wait

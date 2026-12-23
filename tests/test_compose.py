@@ -48,6 +48,7 @@ class ComposeTests(unittest.TestCase):
         server = self.render()["services"]["orca-workspace"]
         expected = {
             "ORCA_TELEMETRY_DISABLED": "1",
+            "ORCA_FORCE_INIT": "false",
             "ORCA_DEFAULT_AGENT": "pi",
             "ORCA_ENABLED_AGENTS": "pi",
             "ORCA_AGENT_SURFACE": "chat",

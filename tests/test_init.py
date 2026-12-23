@@ -51,6 +51,7 @@ class InitTests(unittest.TestCase):
                     "PI_DEFAULTS_DIR": str(self.defaults),
                     "GIT_USER_NAME": "", "GIT_USER_EMAIL": "",
                     "PI_FORCE_INIT": "true",
+                    "ORCA_FORCE_INIT": "false",
                     "PI_DEFAULT_PACKAGES_ON_INIT": "true",
                     "PI_CUSTOM_EXTENSIONS_ON_INIT": "true",
                     "PI_CUSTOM_SKILLS_ON_INIT": "true",
@@ -245,11 +246,25 @@ class InitTests(unittest.TestCase):
             executable = self.bin / name
             executable.write_text(f'#!/bin/sh\nprintf "%s %s\\n" "{name}" "$*" >> "$HOME/orca-starts"\n')
             executable.chmod(0o755)
+        self.env["PI_FORCE_INIT"] = "false"
+        calls = self.home / "orca-starts"
+        for force, args in (("false", ""), ("true", "--force"), ("true", "--force")):
+            with self.subTest(force=force):
+                self.env["ORCA_FORCE_INIT"] = force
+                calls.write_text("")
+                result = self.run_init("orca-ide", "serve")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                prepare, *commands = calls.read_text().splitlines()
+                self.assertEqual(prepare, "orca-defaults --prepare")
+                self.assertCountEqual(commands, [f"orca-defaults {args}", "orca-ide serve"])
+        self.assertEqual((self.home / "pi-calls").read_text().splitlines(), ["install npm:example@1"])
+
+    def test_invalid_orca_force_switch_fails_before_initialization(self):
+        self.env["ORCA_FORCE_INIT"] = "invalid"
         result = self.run_init("orca-ide", "serve")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        prepare, *commands = (self.home / "orca-starts").read_text().splitlines()
-        self.assertEqual(prepare, "orca-defaults --prepare")
-        self.assertCountEqual(commands, ["orca-defaults ", "orca-ide serve"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid ORCA_FORCE_INIT", result.stderr)
+        self.assertFalse(self.agent.exists())
 
     def test_entrypoint_is_directly_executable(self):
         entrypoint = self.root / "pi-init"
