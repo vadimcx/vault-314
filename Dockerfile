@@ -101,18 +101,18 @@ RUN set -eu; \
         [ "$value" -le 2147483647 ] || { echo 'UID/GID out of range.' >&2; exit 1; }; \
     done; \
     case "$(getent group "$AGENT_GID" | cut -d: -f1)" in \
-        '') groupadd -g "$AGENT_GID" pi ;; \
-        ubuntu) groupmod -n pi ubuntu ;; \
-        pi) ;; \
+        '') groupadd -g "$AGENT_GID" vault ;; \
+        ubuntu) groupmod -n vault ubuntu ;; \
+        vault) ;; \
         *) echo "AGENT_GID $AGENT_GID is already in use." >&2; exit 1 ;; \
     esac; \
     case "$(getent passwd "$AGENT_UID" | cut -d: -f1)" in \
-        '') useradd -l -m -u "$AGENT_UID" -g pi -d "$HOME" -s /bin/bash agent ;; \
-        ubuntu) usermod -l agent -g pi -d "$HOME" -m -s /bin/bash ubuntu ;; \
-        agent) usermod -g pi -d "$HOME" -m -s /bin/bash agent ;; \
+        '') useradd -l -m -u "$AGENT_UID" -g vault -d "$HOME" -s /bin/bash vault ;; \
+        ubuntu) usermod -l vault -g vault -d "$HOME" -m -s /bin/bash ubuntu ;; \
+        vault) usermod -g vault -d "$HOME" -m -s /bin/bash vault ;; \
         *) echo "AGENT_UID $AGENT_UID is already in use." >&2; exit 1 ;; \
     esac; \
-    [ "$(id -u agent)" = "$AGENT_UID" ] && [ "$(id -g agent)" = "$AGENT_GID" ] || exit 1; \
+    [ "$(id -u vault)" = "$AGENT_UID" ] && [ "$(id -g vault)" = "$AGENT_GID" ] || exit 1; \
     mkdir -p \
         "$HOME/.pi/agent" \
         "$HOME/tools/bin" \
@@ -122,7 +122,7 @@ RUN set -eu; \
         /workdir; \
     install -d -m 0700 "$HOME/orca"; \
     ln -s /workdir "$HOME/Projects"; \
-    chown -R agent:pi "$HOME" /workdir
+    chown -R vault:vault "$HOME" /workdir
 
 # ==========================================
 # Runtime environment
@@ -138,13 +138,14 @@ ENV NPM_CONFIG_PREFIX=${HOME}/tools \
 
 WORKDIR /workdir
 
-USER agent
+USER vault
 
 # ==========================================
 # Verify required tools as runtime user
 # ==========================================
 RUN set -eu; \
-    test "$(getent passwd agent | cut -d: -f6)" = "$HOME"; \
+    test "$(id -un):$(id -gn)" = vault:vault; \
+    test "$(getent passwd vault | cut -d: -f6)" = "$HOME"; \
     test "$(readlink -f "$HOME/Projects")" = /workdir; \
     for cli in \
         bash \
@@ -177,6 +178,6 @@ COPY docker/pi-init.cjs /usr/local/bin/pi-init.cjs
 RUN sed -i 's/\r$//' /usr/local/bin/pi-init && chmod +x /usr/local/bin/pi-init
 COPY pi-defaults/ /opt/pi-defaults/
 
-USER agent
+USER vault
 ENTRYPOINT ["/usr/local/bin/pi-init"]
 CMD ["orca-ide", "serve", "--no-pairing", "--refuse-public"]

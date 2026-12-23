@@ -1,6 +1,6 @@
 # Architecture
 
-One Compose service runs the checksum-pinned Linux Orca server and Pi as `agent`. Docker provides an init process, drops all capabilities, sets `no-new-privileges` and uses its default seccomp policy.
+One Compose service runs the checksum-pinned Linux Orca server and Pi as `vault:vault`. Docker provides an init process, drops all capabilities, sets `no-new-privileges` and uses its default seccomp policy.
 
 ## Startup
 
@@ -12,12 +12,14 @@ Orca launches Pi in the chosen workspace. Pi uses the Orca CLI for tabs rendered
 
 ## Storage
 
-The `agent` account uses `/home/vault`. The image provides `~/Projects` as a symlink to `/workdir` for Orca’s folder picker.
+The `vault` account uses `/home/vault`. `AGENT_UID` and `AGENT_GID` default to `1000`. The image provides `~/Projects` as a symlink to `/workdir` for Orca’s folder picker.
 
 | Volume name in `.env.example` | Mount | Contents |
 |---|---|---|
 | `pi-data` | `/home/vault/.pi/agent` | Pi credentials, sessions, settings and packages |
 | `tools` | `/home/vault/tools` | User tools, runtimes and caches |
 | `orca-data` | `/home/vault/orca` | Server identity, pairings and databases in `state/`; managed worktrees in `workspaces/` |
+
+If unset or blank, `AGENT_VOLUME` and `TOOLS_VOLUME` use project-prefixed names, but `ORCA_VOLUME` always defaults to `orca-data`.
 
 Use a local Docker volume for Orca's SQLite files and Unix sockets. The three [host mounts](../README.md#first-start) are separate. Paired clients and installed packages have the container user's access to credentials, files and the network.

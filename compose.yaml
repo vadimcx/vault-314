@@ -63,7 +63,7 @@ services:
       OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
 
     volumes:
-      - agent-data:/home/vault/.pi/agent
+      - pi-data:/home/vault/.pi/agent
       - tools:/home/vault/tools
       - orca-data:/home/vault/orca
       - type: bind
@@ -84,9 +84,9 @@ services:
           create_host_path: false
 
 volumes:
-  agent-data:
-    name: ${AGENT_VOLUME:-${COMPOSE_PROJECT_NAME}-agent-data}
+  pi-data:
+    name: ${AGENT_VOLUME:-${COMPOSE_PROJECT_NAME}-pi-data}
   tools:
     name: ${TOOLS_VOLUME:-${COMPOSE_PROJECT_NAME}-tools}
   orca-data:
-    name: ${ORCA_VOLUME:-${COMPOSE_PROJECT_NAME}-orca-data}
+    name: ${ORCA_VOLUME:-orca-data}

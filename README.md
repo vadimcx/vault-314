@@ -18,7 +18,7 @@ Set three **existing absolute paths** in `.env`:
 | `HOST_EXCHANGE` | `/exchange` | Read/write shared files |
 | `HOST_READONLY` | `/readonly` | Read-only references |
 
-Keep references outside writable folders. On Linux, match `AGENT_UID` and `AGENT_GID` to your user if needed. Set a provider key in `.env` or use `/login` in Pi.
+Keep references outside writable folders. The container runs as `vault:vault` (default `1000:1000`). On Linux, match `AGENT_UID` and `AGENT_GID` to your user if needed. Set a provider key in `.env` or use `/login` in Pi.
 
 For Git commits, optionally set `GIT_USER_NAME` and `GIT_USER_EMAIL` in `.env`. These are container defaults, not login credentials. Repository settings take precedence. Run `docker compose up -d` after changing them.
 
@@ -38,4 +38,4 @@ docker compose up -d    # Start without pairing again
 docker compose stop     # Keep all three volumes
 ```
 
-Rebuilds preserve data in `pi-data`, `tools` and `orca-data` when using the example names. Leave `PI_FORCE_INIT=false`: forcing initialization overwrites matching files for enabled `PI_*_ON_INIT` steps, including entire JSON files. See [configuration](.env.example), [maintenance](doc/documentation.md) and [architecture](doc/architecture.md).
+Rebuilds preserve data in `pi-data`, `tools` and `orca-data` when using the example names. An empty `ORCA_VOLUME` also selects `orca-data`, even across Compose projects. Leave `PI_FORCE_INIT=false`: forcing initialization overwrites matching files for enabled `PI_*_ON_INIT` steps, including entire JSON files. See [configuration](.env.example), [maintenance](doc/documentation.md) and [architecture](doc/architecture.md).

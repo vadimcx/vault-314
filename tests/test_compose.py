@@ -67,16 +67,14 @@ class ComposeTests(unittest.TestCase):
 
     def test_example_volume_names(self):
         names = {key: value["name"] for key, value in self.render()["volumes"].items()}
-        self.assertEqual(names, {"agent-data": "pi-data", "tools": "tools", "orca-data": "orca-data"})
+        self.assertEqual(names, {"pi-data": "pi-data", "tools": "tools", "orca-data": "orca-data"})
 
-    def test_blank_volume_names_are_project_scoped(self):
-        volumes = {"AGENT_VOLUME": "", "TOOLS_VOLUME": "", "ORCA_VOLUME": ""}
-        first = self.render(**volumes)
-        second = self.render(COMPOSE_PROJECT_NAME="another-install", **volumes)
-        first_names = {v["name"] for v in first["volumes"].values()}
-        second_names = {v["name"] for v in second["volumes"].values()}
-        self.assertEqual(len(first_names), 3)
-        self.assertTrue(first_names.isdisjoint(second_names))
+    def test_blank_volume_names_scope_only_pi_and_tools(self):
+        config = self.render(COMPOSE_PROJECT_NAME="another-install",
+                             AGENT_VOLUME="", TOOLS_VOLUME="", ORCA_VOLUME="")
+        names = {key: value["name"] for key, value in config["volumes"].items()}
+        self.assertEqual(names, {"pi-data": "another-install-pi-data",
+                                 "tools": "another-install-tools", "orca-data": "orca-data"})
 
     def test_persistent_storage_and_host_access(self):
         config = self.render(AGENT_VOLUME="agent-test", TOOLS_VOLUME="tools-test",
