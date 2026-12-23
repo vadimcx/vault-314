@@ -40,6 +40,23 @@ class SeccompTests(unittest.TestCase):
                               cwd=ROOT, env={**env, **overrides}, timeout=15,
                               text=True, capture_output=True)
 
+    def test_pi_storage_names_and_paths(self):
+        for overrides, expected in (
+            ({}, {"pi-data": "pi-data", "tools": "tools"}),
+            ({"COMPOSE_PROJECT_NAME": "demo", "AGENT_VOLUME": "", "TOOLS_VOLUME": ""},
+             {"pi-data": "demo-pi-data", "tools": "demo-tools"}),
+        ):
+            with self.subTest(overrides=overrides):
+                result = self.render(**overrides)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                config = json.loads(result.stdout)
+                self.assertEqual({k: v["name"] for k, v in config["volumes"].items()}, expected)
+                pi = config["services"]["pi"]
+                mounts = {v["source"]: v["target"] for v in pi["volumes"] if v["type"] == "volume"}
+                self.assertEqual(mounts, {"pi-data": "/home/vault/.pi/agent", "tools": "/home/vault/tools"})
+                self.assertEqual(pi["environment"]["UV_CACHE_DIR"], mounts["tools"] + "/cache/uv")
+                self.assertEqual(pi["environment"]["NPM_CONFIG_CACHE"], mounts["tools"] + "/cache/npm")
+
     def test_compose_profiles_preserve_hardening(self):
         for profile, sandbox in ((None, None), ("", ""), ("default", "true"),
                                  ("default", "false"), ("playwright", "true"), ("playwright", "false")):

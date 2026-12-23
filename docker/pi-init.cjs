@@ -4,7 +4,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 
-const home = process.env.HOME || '/home/pi';
+const home = process.env.HOME || '/home/vault';
 const agent = path.join(home, '.pi/agent');
 const defaults = process.env.PI_DEFAULTS_DIR || '/opt/pi-defaults';
 const pending = path.join(agent, '.pi-initializing');

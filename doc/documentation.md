@@ -32,17 +32,17 @@ Replace the placeholder with your key and keep `.env` private. You can also use 
 
 ## Container user and volumes
 
-The image runs as `agent` (group `pi`, home `/home/pi`). `AGENT_UID` and `AGENT_GID` default to `1000`. On Linux, set them in `.env` to match `id -u` and `id -g` **before the first build** if bind mounts require it. Use positive IDs not reserved by other accounts. Changing IDs requires a rebuild and does not change ownership of existing volumes or host files.
+The image runs as `vault:vault` with home `/home/vault`. `AGENT_UID` and `AGENT_GID` default to `1000`. On Linux, set them in `.env` to match `id -u` and `id -g` **before the first build** if bind mounts require it. Use positive IDs not reserved by other accounts. Changing IDs requires a rebuild and does not change ownership of existing volumes or host files.
 
 For an independent installation, choose a unique project name and two distinct volume names in `.env`:
 
 ```dotenv
 COMPOSE_PROJECT_NAME=vault-314-work
-AGENT_VOLUME=work-agent-data
+AGENT_VOLUME=work-pi-data
 TOOLS_VOLUME=work-tools
 ```
 
-The project name separates image tags, not volumes. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
+The project name separates image tags. Leave `AGENT_VOLUME` and `TOOLS_VOLUME` blank to use `<project>-pi-data` and `<project>-tools` instead of explicit names. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
 
 ## Resource limits
 
@@ -179,11 +179,11 @@ This command skips all template copies even if `PI_FORCE_INIT=true`. It retries 
 
 | Default volume | Container path | Contents |
 |---|---|---|
-| `agent-data` | `/home/pi/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
-| `tools` | `/home/pi/tools` | Tools, dependencies, browser profiles |
+| `pi-data` | `/home/vault/.pi/agent` | Settings, credentials, sessions, packages, extensions, skills, MCP |
+| `tools` | `/home/vault/tools` | Tools, dependencies, browser profiles |
 
 - Pi can install tools and dependencies in the volumes for use across restarts.
-- Default volume names are shared across checkouts on the same Docker daemon. Do not run containers using the same volumes in parallel.
+- The example names `pi-data` and `tools` are shared across checkouts on the same Docker daemon. Use separate volumes for branches with different bundled defaults. Do not run containers using the same volumes in parallel.
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
 - Shared files are mounted at `/exchange` and read-only references at `/readonly`.
 - Compose drops all Linux capabilities and sets `no-new-privileges`. Playwright and Chromium run inside the same container as Pi. Only browse trusted sites.

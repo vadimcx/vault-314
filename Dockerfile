@@ -102,6 +102,7 @@ COPY --from=uv-runtime /uv /uvx /usr/local/bin/
 # ==========================================
 ARG AGENT_UID=1000
 ARG AGENT_GID=1000
+ENV HOME=/home/vault
 
 # Reuse Ubuntu's default account if necessary, never a system account.
 RUN set -eu; \
@@ -110,48 +111,49 @@ RUN set -eu; \
         [ "$value" -le 2147483647 ] || { echo 'UID/GID out of range.' >&2; exit 1; }; \
     done; \
     case "$(getent group "$AGENT_GID" | cut -d: -f1)" in \
-        '') groupadd -g "$AGENT_GID" pi ;; \
-        ubuntu) groupmod -n pi ubuntu ;; \
-        pi) ;; \
+        '') groupadd -g "$AGENT_GID" vault ;; \
+        ubuntu) groupmod -n vault ubuntu ;; \
+        vault) ;; \
         *) echo "AGENT_GID $AGENT_GID is already in use." >&2; exit 1 ;; \
     esac; \
     case "$(getent passwd "$AGENT_UID" | cut -d: -f1)" in \
-        '') useradd -l -m -u "$AGENT_UID" -g pi -d /home/pi -s /bin/bash agent ;; \
-        ubuntu) usermod -l agent -g pi -d /home/pi -m -s /bin/bash ubuntu ;; \
-        agent) usermod -g pi -d /home/pi -m -s /bin/bash agent ;; \
+        '') useradd -l -m -u "$AGENT_UID" -g vault -d "$HOME" -s /bin/bash vault ;; \
+        ubuntu) usermod -l vault -g vault -d "$HOME" -m -s /bin/bash ubuntu ;; \
+        vault) usermod -g vault -d "$HOME" -m -s /bin/bash vault ;; \
         *) echo "AGENT_UID $AGENT_UID is already in use." >&2; exit 1 ;; \
     esac; \
-    [ "$(id -u agent)" = "$AGENT_UID" ] && [ "$(id -g agent)" = "$AGENT_GID" ] || exit 1; \
+    [ "$(id -u vault)" = "$AGENT_UID" ] && [ "$(id -g vault)" = "$AGENT_GID" ] || exit 1; \
     mkdir -p \
-        /home/pi/.pi/agent \
-        /home/pi/tools/bin \
-        /home/pi/tools/browser \
-        /home/pi/tools/python/uv-tools \
-        /home/pi/tools/python/uv-python \
-        /home/pi/.cache \
+        "$HOME/.pi/agent" \
+        "$HOME/tools/bin" \
+        "$HOME/tools/browser" \
+        "$HOME/tools/python/uv-tools" \
+        "$HOME/tools/python/uv-python" \
+        "$HOME/.cache" \
         /workdir; \
-    chown -R agent:pi /home/pi /workdir
+    chown -R vault:vault "$HOME" /workdir
 
 # ==========================================
 # Runtime environment
 # ==========================================
-ENV HOME=/home/pi \
-    NPM_CONFIG_PREFIX=/home/pi/tools \
-    GH_CONFIG_DIR=/home/pi/.pi/agent/gh \
-    UV_TOOL_BIN_DIR=/home/pi/tools/bin \
-    UV_TOOL_DIR=/home/pi/tools/python/uv-tools \
-    UV_PYTHON_INSTALL_DIR=/home/pi/tools/python/uv-python \
+ENV NPM_CONFIG_PREFIX=${HOME}/tools \
+    GH_CONFIG_DIR=${HOME}/.pi/agent/gh \
+    UV_TOOL_BIN_DIR=${HOME}/tools/bin \
+    UV_TOOL_DIR=${HOME}/tools/python/uv-tools \
+    UV_PYTHON_INSTALL_DIR=${HOME}/tools/python/uv-python \
     UV_LINK_MODE=copy \
-    PATH="/home/pi/tools/bin:${PATH}"
+    PATH="${HOME}/tools/bin:${PATH}"
 
 WORKDIR /workdir
 
-USER agent
+USER vault
 
 # ==========================================
 # Verify required tools as runtime user
 # ==========================================
 RUN set -eu; \
+    test "$(id -un):$(id -gn)" = vault:vault; \
+    test "$(getent passwd vault | cut -d: -f6)" = "$HOME"; \
     for cli in \
         bash \
         git gh \
@@ -186,6 +188,6 @@ RUN sed -i 's/\r$//' /usr/local/bin/pi-init /usr/local/bin/pi-startup \
     && chmod +x /usr/local/bin/pi-init /usr/local/bin/pi-startup
 COPY pi-defaults/ /opt/pi-defaults/
 
-USER agent
+USER vault
 ENTRYPOINT ["/usr/local/bin/pi-init"]
 CMD ["/usr/local/bin/pi-startup"]

@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 
-AGENT_DIR="${HOME:-/home/pi}/.pi/agent"
-TOOLS_DIR="${HOME:-/home/pi}/tools"
+export HOME="${HOME:-/home/vault}"
+AGENT_DIR="$HOME/.pi/agent"
+TOOLS_DIR="$HOME/tools"
 FORCE_INIT="${PI_FORCE_INIT:-false}"
 
 log() {

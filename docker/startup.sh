@@ -89,7 +89,7 @@ run_update() {
     printf '\n[pi-startup] Updating %s...\n' "$label"
     # Do not exec: return to the menu after success or failure.
     # Use an explicit target outside the project to keep updates global.
-    if (cd -- "${HOME:-/home/pi}" && pi update "$@"); then
+    if (cd -- "${HOME:-/home/vault}" && pi update "$@"); then
         printf '[pi-startup] %s update completed.\n' "$label"
     else
         status=$?
@@ -120,7 +120,7 @@ system_section() {
 
 # Probe once per interactive menu, never during explicit commands or updates.
 system_status=$(
-    env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="${HOME:-/home/pi}" \
+    env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="${HOME:-/home/vault}" \
         PI_DEFAULTS_DIR="${PI_DEFAULTS_DIR:-/opt/pi-defaults}" \
         PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/ms-playwright}" \
         PLAYWRIGHT_MCP_SANDBOX="${PLAYWRIGHT_MCP_SANDBOX:-true}" \

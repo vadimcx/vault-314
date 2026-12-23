@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const { join } = require('node:path');
 const browserChecks = require('./browser-status.cjs');
 
-const home = process.env.HOME || '/home/pi';
+const home = process.env.HOME || '/home/vault';
 const agent = join(home, '.pi/agent');
 const tools = join(home, 'tools');
 const workdir = process.cwd();
@@ -107,7 +107,7 @@ async function main() {
   const connection = network();
   const browser = browserChecks(agent);
   const mounts = probe(mountOptions, null);
-  const volumes = access(mounts, [['agent-data', agent], ['tools', tools]]);
+  const volumes = access(mounts, [['pi-data', agent], ['tools', tools]]);
   const workspace = access(mounts, [['/workdir', workdir], ['/exchange', '/exchange'], ['/readonly', '/readonly']]);
   const protection = probe(security);
   const space = probe(storage);

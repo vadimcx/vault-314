@@ -42,7 +42,7 @@ OPENAI_API_KEY=your-openai-api-key
 
 Replace the placeholder with your key and keep `.env` private. You can also use `/login` for OAuth inside the container.
 
-See the [workspace example](doc/documentation.md#workspace-example). The default `agent` UID/GID is `1000:1000`. For Linux bind permissions or separate installations, configure `AGENT_UID`, `AGENT_GID`, `AGENT_VOLUME` and `TOOLS_VOLUME` [before building](doc/documentation.md#container-user-and-volumes).
+See the [workspace example](doc/documentation.md#workspace-example). The container runs as `vault:vault` (default `1000:1000`) with home `/home/vault`. The example volume names are `pi-data` and `tools`. For Linux bind permissions or separate installations, configure `AGENT_UID`, `AGENT_GID`, `AGENT_VOLUME` and `TOOLS_VOLUME` [before building](doc/documentation.md#container-user-and-volumes).
 
 [Resource limits](doc/documentation.md#resource-limits) default to 4 CPUs, 8 GiB of memory, 1,024 tasks and 1 GiB of shared memory. Override them in `.env` without rebuilding.
 

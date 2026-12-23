@@ -8,7 +8,7 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 
 | Component | Responsibility |
 |---|---|
-| Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium, Poppler PDF tools and other utilities; runs as user `agent` |
+| Docker image | Ubuntu, Node.js, Pi, Playwright MCP, Chromium, Poppler PDF tools and other utilities; runs as `vault:vault` |
 | Compose | Configures the build, environment, mounts and [resource limits](documentation.md#resource-limits); extends one security fragment from `docker/seccomp/profiles.yaml`, drops all capabilities and sets `no-new-privileges` |
 | `pi-init` | Validates switches and volume access, invokes `pi-init.cjs` only for initialization or package retries, then executes the requested command |
 | `pi-startup` | Lists and creates direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
@@ -24,7 +24,7 @@ BuildKit caches APT indexes, archives and npm downloads outside the image. The N
 ## Startup and initialization
 
 1. Compose starts the image with `pi-init` as its entrypoint.
-2. `pi-init` validates switches. An empty agent volume is initialized; an existing marked or nonempty unmarked volume is normally left unchanged. `PI_FORCE_INIT=true` explicitly reruns initialization.
+2. `pi-init` validates switches. An empty Pi volume is initialized; an existing marked or nonempty unmarked volume is normally left unchanged. `PI_FORCE_INIT=true` explicitly reruns initialization.
 3. A single Node process validates package declarations and builds a copy plan for enabled defaults in `/opt/pi-defaults/`, checking JSON before writes. It copies files before installing packages.
 4. `pi-init` sends diagnostics and installation output to stderr, then executes the requested command. By default, `pi-startup` shows the interactive menu when appropriate.
 
@@ -32,21 +32,21 @@ Once per [interactive menu](documentation.md#start-menu), `pi-startup` runs `sys
 
 Only setup begun on an empty volume writes `first-setup` to `.pi-initializing`, permitting automatic retry. Reapplying defaults requires an explicit retry on failure. Initialization is not transactional: a later error can leave earlier changes applied.
 
-Package failures warn without blocking startup. `pi-init` records failed sources in `.pi-failed-packages` in the agent volume. Its `pi-retry-packages` command bypasses initialization and retries only exact matches from the current `packages.txt`.
+Package failures warn without blocking startup. `pi-init` records failed sources in `.pi-failed-packages` in the Pi volume. Its `pi-retry-packages` command bypasses initialization and retries only exact matches from the current `packages.txt`.
 
 ## Data and trust boundaries
 
 | Location | Default source | Access and lifetime |
 |---|---|---|
-| `/home/pi/.pi/agent` | `agent-data` volume | Persistent settings, credentials, sessions, packages, extensions and skills |
-| `/home/pi/tools` | `tools` volume | Persistent tools, dependencies and browser profile |
+| `/home/vault/.pi/agent` | `pi-data` volume | Persistent settings, credentials, sessions, packages, extensions and skills |
+| `/home/vault/tools` | `tools` volume | Persistent tools, dependencies and browser profile |
 | `/workdir` | `HOST_WORKDIR` bind mount | Host files: read, write and delete |
 | `/exchange` | `HOST_EXCHANGE` bind mount | Host files: read, write and delete |
 | `/readonly` | `HOST_READONLY` bind mount | Host files: read-only |
 | `/opt/pi-defaults` | Image | Mirrors `pi-defaults/` in the repository; used during initialization |
 
 - `AGENT_UID` and `AGENT_GID` default to `1000` at build time. The runtime never changes mount ownership.
-- `AGENT_VOLUME` and `TOOLS_VOLUME` select persistent storage independently of the Compose project name. Their defaults are shared across checkouts on the same Docker daemon.
+- `AGENT_VOLUME` and `TOOLS_VOLUME` default to `pi-data` and `tools` in `.env.example`. Unset or blank values use project-prefixed names.
 - Keep read-only host folders outside writable mounts. The agent and installed packages can access available credentials, writable files and the network.
 - Host MCP services may be reachable through `host.docker.internal`. Docker isolation is not a substitute for trusting packages and projects.
 

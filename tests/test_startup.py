@@ -242,6 +242,8 @@ class StartupTests(unittest.TestCase):
         self.assertIn("Volumes: tools not mounted", output)
         self.assertIn("Workspace: /readonly mounted writable", output)
         self.assertIn("Security: reduced", output)
+        self.options.write_text(json.dumps({"missing": str(self.root / ".pi" / "agent")}))
+        self.assertIn("Volumes: pi-data not mounted", self.launch(choices="c\n")[1])
         self.options.write_text(json.dumps({"readonly": "/exchange"}))
         self.assertIn("Workspace: /exchange not writable", self.launch(choices="c\n")[1])
 

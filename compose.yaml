@@ -54,8 +54,8 @@ services:
       PI_DEFAULT_SETTINGS_ON_INIT: ${PI_DEFAULT_SETTINGS_ON_INIT:-true}
 
       # Persistent package caches
-      UV_CACHE_DIR: /home/pi/tools/cache/uv
-      NPM_CONFIG_CACHE: /home/pi/tools/cache/npm
+      UV_CACHE_DIR: /home/vault/tools/cache/uv
+      NPM_CONFIG_CACHE: /home/vault/tools/cache/npm
 
       # Optional provider API keys.
       # OAuth login is also available where supported.
@@ -74,11 +74,11 @@ services:
     volumes:
       # Pi configuration, OAuth, extensions,
       # skills, MCP and provider settings
-      - agent-data:/home/pi/.pi/agent
+      - pi-data:/home/vault/.pi/agent
 
       # User tools, Python runtimes,
       # package caches and browser profiles
-      - tools:/home/pi/tools
+      - tools:/home/vault/tools
 
       # Host projects - read/write/delete
       - type: bind
@@ -108,8 +108,8 @@ services:
 # Persistent Docker volumes
 # ==========================================
 volumes:
-  agent-data:
-    name: ${AGENT_VOLUME:-agent-data}
+  pi-data:
+    name: ${AGENT_VOLUME:-${COMPOSE_PROJECT_NAME}-pi-data}
 
   tools:
-    name: ${TOOLS_VOLUME:-tools}
+    name: ${TOOLS_VOLUME:-${COMPOSE_PROJECT_NAME}-tools}
