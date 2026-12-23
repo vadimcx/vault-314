@@ -34,15 +34,15 @@ Replace the placeholder with your key and keep `.env` private. You can also use 
 
 The image runs as `vault:vault` with home `/home/vault`. `AGENT_UID` and `AGENT_GID` default to `1000`. On Linux, set them in `.env` to match `id -u` and `id -g` **before the first build** if bind mounts require it. Use positive IDs not reserved by other accounts. Changing IDs requires a rebuild and does not change ownership of existing volumes or host files.
 
-For an independent installation, choose a unique project name and two distinct volume names in `.env`:
+The default project and volume names are:
 
 ```dotenv
-COMPOSE_PROJECT_NAME=vault-314-work
-AGENT_VOLUME=work-pi-data
-TOOLS_VOLUME=work-tools
+COMPOSE_PROJECT_NAME=vault-314
+AGENT_VOLUME=pi-data
+TOOLS_VOLUME=tools
 ```
 
-The project name separates image tags. Leave `AGENT_VOLUME` and `TOOLS_VOLUME` blank to use `<project>-pi-data` and `<project>-tools` instead of explicit names. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
+For an independent installation, choose a different project name and two distinct volume names instead. The project name separates image tags. Leave `AGENT_VOLUME` and `TOOLS_VOLUME` blank to use `<project>-pi-data` and `<project>-tools` instead of explicit names. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
 
 ## Resource limits
 
