@@ -614,7 +614,8 @@ class InitTests(unittest.TestCase):
         (self.defaults / "packages.txt").write_text("npm:example@1\n npm:other@1 \r\n")
         first = self.run_init()
         self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertIn("pi-retry-packages", first.stderr)
+        hint = "same docker compose options as at launch (--env-file or -p, if used), followed by: run --rm pi pi-retry-packages"
+        self.assertIn(hint, first.stderr)
         failures = self.agent / ".pi-failed-packages"
         self.assertEqual(failures.read_text(), "npm:other@1\n")
         self.assertEqual(failures.stat().st_mode & 0o777, 0o600)
@@ -626,7 +627,7 @@ class InitTests(unittest.TestCase):
 
         normal = self.run_init()
         self.assertEqual(normal.returncode, 0, normal.stderr)
-        self.assertIn("pi-retry-packages", normal.stderr)
+        self.assertIn(hint, normal.stderr)
         self.assertEqual(calls.read_text(), "")
 
         self.env.update(PI_FORCE_INIT="true", PI_DEFAULT_PACKAGES_ON_INIT="false")
@@ -657,6 +658,48 @@ class InitTests(unittest.TestCase):
         self.assertEqual(failures.read_text(), "npm:other@1\n")
         del self.env["MOCK_PI_FAIL_SOURCE"]
         self.assertEqual(self.run_init().returncode, 0)
+        self.assertFalse(failures.exists())
+
+    def test_nonregular_settings_defer_packages_until_safe_retry(self):
+        self.agent.mkdir(parents=True)
+        settings = self.agent / "settings.json"
+        external = self.root / "personal.json"
+        external.write_text('{"personal":true}\n')
+        settings.symlink_to(external)
+        sources = "npm:example@1\nnpm:other@1\n"
+        (self.defaults / "packages.txt").write_text(sources)
+        failures = self.agent / ".pi-failed-packages"
+        calls = self.home / "pi-calls"
+
+        initial = self.run_init()
+        self.assertEqual(initial.returncode, 0, initial.stderr)
+        self.assertIn("COMMAND_EXECUTED", initial.stdout)
+        self.assertIn("skipping package installation", initial.stderr)
+        self.assertTrue(settings.is_symlink())
+        self.assertEqual(external.read_text(), '{"personal":true}\n')
+        self.assertEqual(failures.read_text(), sources)
+        self.assertFalse(calls.exists())
+
+        for kind in ("symlink", "dangling", "directory"):
+            with self.subTest(settings=kind):
+                if kind == "dangling":
+                    settings.unlink()
+                    settings.symlink_to(self.root / "missing.json")
+                elif kind == "directory":
+                    settings.unlink()
+                    settings.mkdir()
+                retry = self.run_init("pi-retry-packages")
+                self.assertNotEqual(retry.returncode, 0, retry.stderr)
+                self.assertIn("skipping package installation", retry.stderr)
+                self.assertEqual(failures.read_text(), sources)
+                self.assertFalse(calls.exists())
+                self.assertFalse((self.root / "missing.json").exists())
+
+        settings.rmdir()
+        settings.write_text('{}\n')
+        retry = self.run_init("pi-retry-packages")
+        self.assertEqual(retry.returncode, 0, retry.stderr)
+        self.assertEqual(calls.read_text().splitlines(), ["install npm:example@1", "install npm:other@1"])
         self.assertFalse(failures.exists())
 
     def test_retry_without_failures_does_not_initialize_an_empty_volume(self):

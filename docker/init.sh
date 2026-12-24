@@ -49,7 +49,7 @@ elif [ -e "$AGENT_DIR/.pi-initialized" ] || [ -L "$AGENT_DIR/.pi-initialized" ];
     if [ "$FORCE_INIT" = false ]; then
         log "Existing installation detected; skipping initialization."
         if [ ! -L "$AGENT_DIR/.pi-failed-packages" ] && [ -s "$AGENT_DIR/.pi-failed-packages" ]; then
-            log "Retry failed packages with: docker compose run --rm pi pi-retry-packages"
+            log "Retry with the same docker compose options as at launch (--env-file or -p, if used), followed by: run --rm pi pi-retry-packages"
         fi
         exec "$@"
     fi

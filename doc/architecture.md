@@ -14,7 +14,6 @@ Run the Pi coding agent in a portable, non-root Docker container with persistent
 | `pi-startup` | Lists and creates direct subfolders of `/workdir` and offers session resume and global package/model updates on interactive starts there |
 | Pi packages | Provide extensions and skills from `pi-defaults/packages.txt`; unpinned npm sources resolve at installation, not image build |
 | Pi built-in MCP | Connects the servers in `~/.pi/agent/mcp.json`; no MCP adapter is installed |
-| `pi-info.ts` | Renders the startup header and an MCP footer summarizing enabled and disabled servers; `/mcp` shows live connection state |
 | Playwright MCP | Runs headless Chromium with a persistent browser profile; `PLAYWRIGHT_MCP_SANDBOX` defaults to `true` with no unsandboxed fallback |
 
 BuildKit caches APT indexes, archives and npm downloads outside the image. The Node stage supplies only the selected npm version. Pi, uv and the user account follow the Chromium layer so their updates reuse the browser download.
@@ -45,7 +44,7 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 | `/opt/pi-defaults` | Image | Mirrors `pi-defaults/` in the repository; used during initialization |
 
 - `AGENT_UID` and `AGENT_GID` default to `1000` at build time. The runtime never changes mount ownership.
-- `AGENT_VOLUME` and `TOOLS_VOLUME` default to `pi-data` and `tools` in `.env.example`. Unset or blank values use project-prefixed names.
+- Each Compose project has its own containers and default network. The explicit `pi-data` and `tools` volume names in `.env.example` are shared across projects on the same daemon. Unset or blank `AGENT_VOLUME` and `TOOLS_VOLUME` use project-prefixed names; see [parallel instances](documentation.md#parallel-instances-with-separate-storage).
 - Keep read-only host folders outside writable mounts. The agent and installed packages can access available credentials, writable files and the network.
 - Host MCP services may be reachable through `host.docker.internal`. Docker isolation is not a substitute for trusting packages and projects.
 
@@ -54,7 +53,7 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 - Preserve credentials, sessions, unrelated files and both volumes during rebuilds; never use `docker compose down -v` to rebuild.
 - The `PI_*_ON_INIT` switches default to `true` and apply only during initialization. Disabling a switch does not remove or disable existing content.
 - Copy enabled defaults and bundled files without following symlinks; preserve unrelated files and file/directory conflicts. Replace matching regular files atomically, preserving permissions. JSON files are replaced, not merged.
-- Only the four files in `pi-defaults/config/` are managed as global configuration templates. Package installation can also modify `settings.json`.
+- Only the four files in `pi-defaults/config/` are managed as global configuration templates. Because `pi install` also writes `settings.json`, initialization and retry defer package installation if that path is a symlink or another non-regular file.
 - Removing a bundled source does not delete its persistent copy. A missing copy is restored on the next enabled initialization.
 - Use Compose mounts to define host access and let Docker select the native architecture. Keep Node and npm version defaults aligned across `.env`, `.env.example`, Compose and the Dockerfile.
 - Keep secrets out of source control, images and routine output. See [Update & Rebuild](documentation.md#update--rebuild) and [`.env.example`](../.env.example) for update commands and initialization switches.
@@ -71,7 +70,7 @@ Package failures warn without blocking startup. `pi-init` records failed sources
 ├── pi-defaults/            # Bundled initialization sources
 │   ├── config/             # Global instructions and Pi configuration templates
 │   ├── packages.txt        # Default external Pi packages
-│   ├── custom-extensions/  # Bundled Pi extensions
+│   ├── custom-extensions/  # Optional custom Pi extensions (empty by default)
 │   └── custom-skills/      # Optional custom Pi skills (empty by default)
 ├── docker/
 │   ├── init.sh             # Initialization entrypoint

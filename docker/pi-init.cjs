@@ -134,7 +134,14 @@ function planPackages(retry) {
 function installPackages(packages, retry) {
   if (!packages) return;
   const failed = [];
-  for (const source of packages) {
+  for (const [index, source] of packages.entries()) {
+    // pi install registers packages in settings.json, independently of template copying.
+    const settings = stat(path.join(agent, 'settings.json'));
+    if (settings && !settings.isFile()) {
+      log('Warning: skipping package installation because settings.json is a symlink or not a regular file.');
+      failed.push(...packages.slice(index));
+      break;
+    }
     log(`Installing or updating package: ${source}`);
     const result = spawnSync('pi', ['install', source], { cwd: home, stdio: ['ignore', 2, 2] });
     if (result.status !== 0) {
@@ -145,7 +152,7 @@ function installPackages(packages, retry) {
   }
   if (failed.length) {
     replaceFile(failures, tmp => fs.writeFileSync(tmp, failed.join('\n') + '\n', { flag: 'wx', mode: 0o600 }));
-    log('Retry failed packages with: docker compose run --rm pi pi-retry-packages');
+    log('Retry with the same docker compose options as at launch (--env-file or -p, if used), followed by: run --rm pi pi-retry-packages');
     if (retry) process.exitCode = 1;
   } else {
     fs.rmSync(failures, { force: true });

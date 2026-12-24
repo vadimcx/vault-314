@@ -40,7 +40,40 @@ AGENT_VOLUME=pi-data
 TOOLS_VOLUME=tools
 ```
 
-For an independent installation, choose a different project name and two distinct volume names instead. The project name separates image tags. Leave `AGENT_VOLUME` and `TOOLS_VOLUME` blank to use `<project>-pi-data` and `<project>-tools` instead of explicit names. Changing volume names selects different storage; it does not copy or delete existing data. Use the original names to reconnect to it. Do not share writable host folders between installations that need isolation.
+### Parallel instances with separate storage
+
+Use the same checkout with one private env file per instance. For example, copy the template to `.env.team-a` and `.env.team-b` (both names are Git-ignored):
+
+```bash
+cp -n .env.example .env.team-a
+cp -n .env.example .env.team-b
+```
+
+Edit the two files as follows, using existing absolute host paths:
+
+| Variable | `.env.team-a` | `.env.team-b` |
+|---|---|---|
+| `COMPOSE_PROJECT_NAME` | `vault-team-a` | `vault-team-b` |
+| `AGENT_VOLUME` | Empty (`AGENT_VOLUME=`) | Empty (`AGENT_VOLUME=`) |
+| `TOOLS_VOLUME` | Empty (`TOOLS_VOLUME=`) | Empty (`TOOLS_VOLUME=`) |
+| `HOST_WORKDIR` | `/home/alex/team-a` | `/home/alex/team-b` |
+| `HOST_READONLY` | `/home/alex/reference` | `/home/alex/reference` |
+
+The project names group containers and give each instance its own default network and image tag. Leaving the volume variables empty gives the instances `vault-team-a-pi-data` and `vault-team-a-tools`, and `vault-team-b-pi-data` and `vault-team-b-tools`, respectively. Explicit volume names are used as-is: keeping `pi-data` and `tools` from the template would share both volumes on the same Docker daemon. Do not run instances against the same volumes in parallel. Read-only references may be shared, but keep them outside both writable workspace mounts.
+
+From this checkout, start each instance in its own terminal. Unset any conflicting shell exports first: shell variables take precedence over `--env-file`.
+
+```bash
+# Terminal 1
+docker compose --env-file .env.team-a config --quiet
+docker compose --env-file .env.team-a run --build --rm pi
+
+# Terminal 2
+docker compose --env-file .env.team-b config --quiet
+docker compose --env-file .env.team-b run --build --rm pi
+```
+
+Use the same `--env-file` for later runs and rebuilds. `--rm` removes the run container on exit, not the named volumes. Leave existing installations' names unchanged: selecting different volume names does not migrate settings, credentials or sessions. Use the original names to reconnect to existing data.
 
 ## Resource limits
 
@@ -82,7 +115,7 @@ docker compose run --rm pi
 | `docker compose run --build --rm pi` | Rebuild the image and open the start menu (e.g. after editing `docker/startup.sh`) |
 | `docker compose run --rm pi bash` | Open a shell |
 | `docker compose run --rm -T pi pi --version` | Print just the Pi version on stdout; initialization logs go to stderr |
-| `docker compose run --rm pi pi-retry-packages` | Retry failed default packages without copying bundled files |
+| `docker compose run --rm pi pi-retry-packages` | [Retry failed packages](#retry-failed-packages) for the default instance |
 | `docker compose run --rm --workdir /workdir/MyProject pi` | Start in a project |
 
 ## Start menu
@@ -159,16 +192,22 @@ Keep `PI_FORCE_INIT=false` in `.env` to avoid overwriting files on every start.
 
 - Initialization checks enabled JSON templates and package declarations before copying files or installing packages. Invalid input stops the operation. Later I/O errors can still leave partial changes.
 - Enabled copies overwrite matching files, including whole JSON files; they do not merge them. Other files, symlinks and file/directory conflicts are preserved.
-- Removing a bundled file does not delete its copy in the volume. Missing copies are restored on the next enabled initialization.
+- Removing a bundled file does not delete its copy in the volume. For example, fresh installs no longer include the `pi-info.ts` header/footer extension; existing installs keep their copy. Missing copies of still-bundled files are restored on the next enabled initialization.
 - Copying `settings.json` replaces package registrations. Package installs can also edit it.
 - An interrupted first setup retries automatically. If reapplying defaults fails, review the switches before running the command again.
 
 ### Retry failed packages
 
-Package installation failures do not block startup. Normal launches show a reminder without retrying installation. To retry:
+Package installation failures do not block startup. If `~/.pi/agent/settings.json` is a symlink or another non-regular file, installation is skipped and the packages are queued. Before retrying, make sure that path is either absent or a regular file; preserve any existing settings you need.
+
+Normal launches show a reminder. Use **the same Compose options as at launch**, including `--env-file` and `-p` if used. Choose only the command for your instance:
 
 ```bash
+# Default instance
 docker compose run --rm pi pi-retry-packages
+
+# Instance originally launched with --env-file .env.team-a
+docker compose --env-file .env.team-a run --rm pi pi-retry-packages
 ```
 
 This command skips all template copies even if `PI_FORCE_INIT=true`. It retries only recorded failures that still match `pi-defaults/packages.txt` in the image, drops unmatched entries and returns a nonzero exit code if any retry fails.
@@ -181,7 +220,7 @@ This command skips all template copies even if `PI_FORCE_INIT=true`. It retries 
 | `tools` | `/home/vault/tools` | Tools, dependencies, browser profiles |
 
 - Pi can install tools and dependencies in the volumes for use across restarts.
-- The example names `pi-data` and `tools` are shared across checkouts on the same Docker daemon. Use separate volumes for branches with different bundled defaults. Do not run containers using the same volumes in parallel.
+- Use [separate volumes](#parallel-instances-with-separate-storage) when running multiple instances or testing branches with different bundled defaults.
 - Writable mounts allow host file changes and deletion. The agent and packages can access them, credentials and the network; use trusted packages and projects.
 - Read-only references are mounted at `/readonly`.
 - Compose drops all Linux capabilities and sets `no-new-privileges`. Playwright and Chromium run inside the same container as Pi. Only browse trusted sites.
