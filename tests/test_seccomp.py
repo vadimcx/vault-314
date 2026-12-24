@@ -40,6 +40,17 @@ class SeccompTests(unittest.TestCase):
                               cwd=ROOT, env={**env, **overrides}, timeout=15,
                               text=True, capture_output=True)
 
+    def test_git_identity_is_optional_and_runtime_only(self):
+        for name, email in (("", ""), ("Sample Author", "author@example.org")):
+            with self.subTest(name=name):
+                identity = {"GIT_USER_NAME": name, "GIT_USER_EMAIL": email}
+                result = self.render(**(identity if name else {}))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                pi = json.loads(result.stdout)["services"]["pi"]
+                for key, value in identity.items():
+                    self.assertEqual(pi["environment"][key], value)
+                    self.assertNotIn(key, pi["build"]["args"])
+
     def test_pi_storage_names_and_paths(self):
         for overrides, expected in (
             ({}, {"pi-data": "pi-data", "tools": "tools"}),

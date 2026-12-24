@@ -53,6 +53,10 @@ services:
       PI_DEFAULT_MODELS_ON_INIT: ${PI_DEFAULT_MODELS_ON_INIT:-true}
       PI_DEFAULT_SETTINGS_ON_INIT: ${PI_DEFAULT_SETTINGS_ON_INIT:-true}
 
+      # Optional Git commit identity for the container user
+      GIT_USER_NAME: "${GIT_USER_NAME:-}"
+      GIT_USER_EMAIL: "${GIT_USER_EMAIL:-}"
+
       # Persistent package caches
       UV_CACHE_DIR: /home/vault/tools/cache/uv
       NPM_CONFIG_CACHE: /home/vault/tools/cache/npm

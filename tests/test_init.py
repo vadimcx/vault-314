@@ -50,6 +50,7 @@ class InitTests(unittest.TestCase):
         pi.chmod(0o755)
         self.env = {**os.environ, "HOME": str(self.home),
                     "PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
+                    "GIT_USER_NAME": "", "GIT_USER_EMAIL": "",
                     "PI_DEFAULTS_DIR": str(self.defaults),
                     "PI_FORCE_INIT": "true",
                     "PI_DEFAULT_PACKAGES_ON_INIT": "true",
@@ -80,6 +81,44 @@ class InitTests(unittest.TestCase):
         self.assertEqual(updated.returncode, 0, updated.stderr)
         self.assertEqual(settings.read_bytes(), (self.defaults / "config" / "settings.json").read_bytes())
         self.assertEqual(len((self.home / "pi-calls").read_text().splitlines()), 2)
+
+    def test_git_defaults_apply_on_fresh_and_restored_pi_storage(self):
+        self.env.update(PI_FORCE_INIT="false", GIT_USER_NAME="Sample Author",
+                        GIT_USER_EMAIL="author@example.org")
+        config = self.home / ".gitconfig"
+        repo = self.root / "project"
+        env = {"HOME": str(self.home), "PATH": self.env["PATH"], "GIT_CONFIG_NOSYSTEM": "1"}
+
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(repo), *args], env=env, text=True).strip()
+
+        repo.mkdir()
+        git("init", "-q")
+        for start in ("fresh", "restored"):
+            with self.subTest(start=start):
+                result = self.run_init()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("author@example.org", result.stdout + result.stderr)
+                self.assertEqual(git("config", "user.name"), "Sample Author")
+                self.assertEqual(git("config", "user.email"), "author@example.org")
+                if start == "fresh":
+                    config.unlink()  # Recreated container home, retained Pi storage.
+
+        git("config", "--local", "user.name", "Project Author")
+        self.env.update(GIT_USER_NAME="New Default", GIT_USER_EMAIL="")
+        result = self.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(git("config", "--global", "user.name"), "New Default")
+        self.assertEqual(git("config", "user.name"), "Project Author")
+        self.assertEqual(git("config", "user.email"), "author@example.org")
+
+    def test_empty_git_defaults_leave_config_untouched(self):
+        config = self.home / ".gitconfig"
+        config.write_text("[user]\n    name = Keep Me\n")
+        before = config.read_bytes()
+        result = self.run_init()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(config.read_bytes(), before)
 
     def test_stdout_belongs_to_requested_command(self):
         self.env["PI_FORCE_INIT"] = "false"

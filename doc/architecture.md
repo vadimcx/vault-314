@@ -23,7 +23,7 @@ BuildKit caches APT indexes, archives and npm downloads outside the image. The N
 ## Startup and initialization
 
 1. Compose starts the image with `pi-init` as its entrypoint.
-2. `pi-init` validates switches. An empty Pi volume is initialized; an existing marked or nonempty unmarked volume is normally left unchanged. `PI_FORCE_INIT=true` explicitly reruns initialization.
+2. `pi-init` validates switches and volume access, then applies nonempty `GIT_USER_NAME` and `GIT_USER_EMAIL` to the container's `~/.gitconfig` on every start, independently of Pi storage. An empty Pi volume is initialized; an existing marked or nonempty unmarked volume is normally left unchanged. `PI_FORCE_INIT=true` explicitly reruns initialization.
 3. A single Node process validates package declarations and builds a copy plan for enabled defaults in `/opt/pi-defaults/`, checking JSON before writes. It copies files before installing packages.
 4. `pi-init` sends diagnostics and installation output to stderr, then executes the requested command. By default, `pi-startup` shows the interactive menu when appropriate.
 

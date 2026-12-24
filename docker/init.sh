@@ -41,6 +41,14 @@ for dir in "$AGENT_DIR" "$TOOLS_DIR"; do
     fi
 done
 
+# The container home is recreated independently of the Pi volume.
+if [ -n "${GIT_USER_NAME:-}" ]; then
+    git config --file "$HOME/.gitconfig" user.name "$GIT_USER_NAME"
+fi
+if [ -n "${GIT_USER_EMAIL:-}" ]; then
+    git config --file "$HOME/.gitconfig" user.email "$GIT_USER_EMAIL"
+fi
+
 # Keep ordinary starts fast: no Node helper or package work on the skip path.
 mode=init
 if [ "${1:-}" = pi-retry-packages ]; then

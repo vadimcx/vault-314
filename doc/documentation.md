@@ -28,6 +28,17 @@ OPENAI_API_KEY=your-openai-api-key
 
 Replace the placeholder with your key and keep `.env` private. You can also use `/login` for OAuth inside the container.
 
+## Git commit identity
+
+To set the default author for commits made inside the container, add either or both values to the instance's env file:
+
+```dotenv
+GIT_USER_NAME="Alex Example"
+GIT_USER_EMAIL=alex@example.org
+```
+
+The entrypoint writes nonempty values to the container user's `~/.gitconfig`, not the host or repository config. A blank value leaves that setting alone; a repository's local identity still wins. After rebuilding once to pick up this feature, later env changes take effect on the next `docker compose run --rm pi` for that instance. No `PI_FORCE_INIT` is needed.
+
 ## Container user and volumes
 
 The image runs as `vault:vault` with home `/home/vault`. `AGENT_UID` and `AGENT_GID` default to `1000`. On Linux, set them in `.env` to match `id -u` and `id -g` **before the first build** if bind mounts require it. Use positive IDs not reserved by other accounts. Changing IDs requires a rebuild and does not change ownership of existing volumes or host files.

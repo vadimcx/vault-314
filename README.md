@@ -41,6 +41,8 @@ OPENAI_API_KEY=your-openai-api-key
 
 Replace the placeholder with your key and keep `.env` private. You can also use `/login` for OAuth inside the container.
 
+For Git commits, optionally set `GIT_USER_NAME` and `GIT_USER_EMAIL` in your instance's env file. These are [commit defaults](doc/documentation.md#git-commit-identity), not login credentials. Repository settings take precedence.
+
 See the [workspace example](doc/documentation.md#workspace-example). The container runs as `vault:vault` (default `1000:1000`) with home `/home/vault`. If needed for Linux bind permissions, set `AGENT_UID` and `AGENT_GID` [before building](doc/documentation.md#container-user-and-volumes).
 
 The example volume names are `pi-data` and `tools`. To run [parallel instances with separate storage](doc/documentation.md#parallel-instances-with-separate-storage), use a separate env file and Compose project name per instance, with `AGENT_VOLUME` and `TOOLS_VOLUME` left blank.
