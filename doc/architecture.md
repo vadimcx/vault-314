@@ -26,7 +26,7 @@ Diagnostics go to stderr. Normal starts skip setup. Rebuilds and menu updates ne
 
 ## Storage and access
 
-Compose uses `COMPOSE_PROJECT_NAME` to scope both [persistent volumes](documentation.md#container-user-and-volumes), the network and the local image tag. `/workdir` is writable; `/readonly` is mounted only when configured. Host folders must already exist. Never change mount ownership at runtime or remove volumes during updates.
+Compose uses `COMPOSE_PROJECT_NAME` as the container hostname and to scope both [persistent volumes](documentation.md#container-user-and-volumes), the network and the local image tag. `/workdir` is writable; `/readonly` is mounted only when configured. Host folders must already exist. Never change mount ownership at runtime or remove volumes during updates.
 
 The root `AGENTS.md` governs repository work. `pi-defaults/config/AGENTS.md` supplies Pi's global instructions on first setup. Keep `.env` private and outside the image.
 

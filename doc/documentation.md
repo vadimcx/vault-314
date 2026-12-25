@@ -33,7 +33,9 @@ The container runs as `vault:vault` (`1000:1000`). On Linux, set `AGENT_UID` and
 
 ## Parallel instances
 
-Use a separate env file and project name per instance. For example, copy `.env.example` to `.env.work` and set:
+Use a separate env file per instance. The project name doubles as the container hostname, so use up to 63 lowercase letters, digits or hyphens, starting and ending with a letter or digit. The user stays `vault` and home stays `/home/vault`.
+
+For example, copy `.env.example` to `.env.work` and set:
 
 ```dotenv
 COMPOSE_PROJECT_NAME=vault-work

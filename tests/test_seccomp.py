@@ -54,7 +54,7 @@ class SeccompTests(unittest.TestCase):
                     self.assertEqual(pi["environment"][key], value)
                     self.assertNotIn(key, pi["build"]["args"])
 
-    def test_project_scopes_storage_image_and_network(self):
+    def test_project_scopes_hostname_storage_image_and_network(self):
         for name, overrides in [("vault-314", {}), ("team-a", {"COMPOSE_PROJECT_NAME": "team-a"})]:
             with self.subTest(project=name):
                 config = self.config(**overrides)
@@ -62,6 +62,7 @@ class SeccompTests(unittest.TestCase):
                 self.assertEqual({v["name"] for v in config["volumes"].values()},
                                  {f"{name}_pi-data", f"{name}_tools"})
                 pi = config["services"]["pi"]
+                self.assertEqual(pi["hostname"], name)
                 self.assertEqual(pi["image"], f"{name}:local")
                 self.assertEqual(set(pi["build"]["args"]), {"AGENT_UID", "AGENT_GID"})
                 mounts = {v["source"]: v["target"] for v in pi["volumes"] if v["type"] == "volume"}
