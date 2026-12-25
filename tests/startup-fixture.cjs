@@ -20,14 +20,11 @@ fs.readFileSync = (path, ...args) => {
 process.getuid = () => 1000;
 const stat = fs.statSync;
 const access = fs.accessSync;
-fs.statSync = path => mounts.includes(path) ? { isDirectory: () => true } : stat(path);
+fs.statSync = path => path === '/readonly' ? { isDirectory: () => true } : stat(path);
 fs.accessSync = (path, mode) => {
-  if (!mounts.includes(path)) access(path, mode);
+  if (path === options.denied) throw new Error('Permission denied');
+  if (path !== '/readonly') access(path, mode);
 };
 fs.statfsSync = path => ({ bsize: 1024 ** 2, bavail: path === volumes[1] ? options.free ?? 1024 : 2048 });
-global.fetch = async (url, request) => {
-  fs.appendFileSync(home + '/network-calls', `${request.method} ${url}\n`);
-  if (options.offline) throw new Error('private', { cause: { code: 'ENETUNREACH' } });
-  if (options.timeout) throw new DOMException('private', 'TimeoutError');
-  return { ok: !options.fallback || url.includes('pypi.org') };
-};
+// Fail the checker if a connectivity probe is reintroduced.
+global.fetch = () => process.exit(1);

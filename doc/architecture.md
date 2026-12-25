@@ -36,7 +36,7 @@ Compose drops all capabilities and sets `no-new-privileges`. The entrypoint disa
 
 The optional [Playwright profile](../docker/seccomp/playwright.json) replaces Docker's policy container-wide. It adds `clone`, `setns` and `unshare` per [Playwright's guidance](https://playwright.dev/docs/docker), plus `chroot` for Chromium, to [Moby a0fa708](https://github.com/moby/profiles/blob/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json) ([Apache-2.0](../docker/seccomp/LICENSE)). Review it when upgrading Docker.
 
-`system-checks.cjs` runs once per interactive menu in a clean environment with a five-second timeout. `browser-status.cjs` probes only the bundled browser configuration, using a temporary profile. Checks are advisory. Installed packages can access credentials, writable files and the network; use trusted packages and projects.
+`system-checks.cjs` checks mounts, security, browser readiness and storage once per interactive menu in a clean environment with a five-second timeout. It leaves volume permissions to `init.sh` and makes no connectivity requests. `browser-status.cjs` probes only the bundled browser configuration, using a temporary profile. Checks are advisory. Installed packages can access credentials, writable files and the network; use trusted packages and projects.
 
 ## Verification
 

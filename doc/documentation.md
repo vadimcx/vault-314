@@ -68,7 +68,7 @@ Compose groups the containers, image and network under `vault-work` and creates 
 
 Updates run from `~` and return to the menu. Explicit commands, custom working directories and non-interactive starts skip the menu.
 
-**Environment Status** checks connectivity (npm, then PyPI), mounts, container security, Playwright, the browser sandbox and free space. Checks run once per menu session and never block Pi. `0 issues` covers checks that ran; disabled or custom browser configurations can skip checks. Storage warnings start below 1 GiB and become critical below 250 MiB.
+**Environment Status** runs four local checks once per menu session: filesystem mounts, container security, browser readiness and free storage. No connectivity test runs. Failures do not prevent Pi from starting. `0 issues` covers checks that ran; disabled or custom browser configurations can skip the browser probe. Storage warnings start below 1 GiB and become critical below 250 MiB.
 
 If a bundled package fails to install, startup continues. Only pending packages still listed in the image retry on later starts. If installation is deferred because `~/.pi/agent/settings.json` is a symlink or directory, preserve your settings and restore a regular file before restarting.
 
@@ -90,4 +90,4 @@ Optional `.env` overrides take effect on the next launch without rebuilding.
 | `PLAYWRIGHT_MCP_SANDBOX` | `true` | Require Chromium's sandbox with no automatic fallback |
 | `BROWSER_SECCOMP_PROFILE` | `default` | Use Docker's seccomp policy |
 
-If Chromium reports **blocked**, review the [Playwright profile](architecture.md#security) before setting `BROWSER_SECCOMP_PROFILE=playwright` and relaunching. This changes seccomp for **all container processes**. The profile was tested on Rancher Desktop (Apple Silicon).
+If the menu reports **Browser: sandbox blocked**, review the [Playwright profile](architecture.md#security) before setting `BROWSER_SECCOMP_PROFILE=playwright` and relaunching. This changes seccomp for **all container processes**. The profile was tested on Rancher Desktop (Apple Silicon).

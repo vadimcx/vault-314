@@ -1,62 +1,39 @@
 // Once per interactive menu. Show either a success summary or one row per problem.
 const fs = require('node:fs');
 const { join } = require('node:path');
-const browserChecks = require('./browser-status.cjs');
+const browser = require('./browser-status.cjs');
 
 const home = process.env.HOME || '/home/vault';
 const agent = join(home, '.pi/agent');
 const tools = join(home, 'tools');
 const workdir = process.cwd();
 
-async function network() {
-  // One independent fallback, no credentials, redirects or package lookups.
-  let failure = 'unreachable';
-  for (const url of ['https://registry.npmjs.org/-/ping', 'https://pypi.org/simple/']) {
-    try {
-      const res = await fetch(url, {
-        method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(750),
-      });
-      if (res.ok) return 'ready';
-    } catch (error) {
-      if (error.name === 'TimeoutError') failure = 'timeout';
-      if (['ENETUNREACH', 'EHOSTUNREACH'].includes(error.cause?.code)) failure = 'offline';
-    }
-  }
-  return failure;
-}
-
-function mountOptions() {
+function filesystem() {
   const mounts = new Map();
   for (const line of fs.readFileSync('/proc/self/mountinfo', 'utf8').trim().split('\n')) {
     const [, , , , path, flags] = line.split(' ', 6);
     mounts.set(path, flags.split(','));
   }
-  return mounts;
-}
-
-function access(mounts, paths) {
-  if (!mounts) return 'unavailable';
+  const issues = [];
+  const paths = [['pi-data', agent], ['tools', tools], ['/workdir', workdir]];
+  if (mounts.has('/readonly')) paths.push(['/readonly', '/readonly']);
   for (const [name, path] of paths) {
     const flags = mounts.get(path);
-    if (!flags) return `${name} not mounted`;
     const readonly = path === '/readonly';
-    if (readonly && !flags.includes('ro')) return `${name} mounted writable`;
-    try {
-      if (!fs.statSync(path).isDirectory()) return `${name} not a directory`;
-      fs.accessSync(path, fs.constants.R_OK | fs.constants.X_OK);
-    } catch {
-      return `${name} inaccessible`;
-    }
-    if (!readonly) {
+    if (!flags) issues.push(`${name} not mounted`);
+    else if (readonly && !flags.includes('ro')) issues.push(`${name} mounted writable`);
+    else if (!readonly && !flags.includes('rw')) issues.push(`${name} not writable`);
+    else if (path === workdir || readonly) {
+      // init.sh already validates access to both persistent volumes.
       try {
-        if (!flags.includes('rw')) return `${name} not writable`;
-        fs.accessSync(path, fs.constants.W_OK);
+        if (!fs.statSync(path).isDirectory()) issues.push(`${name} not a directory`);
+        else fs.accessSync(path, fs.constants.R_OK | fs.constants.X_OK | (readonly ? 0 : fs.constants.W_OK));
       } catch {
-        return `${name} not writable`;
+        issues.push(`${name} inaccessible`);
       }
     }
   }
-  return 'ready';
+  return issues;
 }
 
 function security() {
@@ -78,51 +55,25 @@ function storage() {
   return `${free < 250 ? 'critical' : 'low'} (${free} MiB free)`;
 }
 
-function report(checks) {
+async function main() {
+  const checks = { Filesystem: filesystem, Security: security, Browser: () => browser(agent), Storage: storage };
   const rows = [];
   let skipped = 0;
-  for (const [name, state] of Object.entries(checks)) {
-    if (state === 'ready') continue;
-    if (state === 'skipped') {
-      skipped++;
-      continue;
+  for (const [name, check] of Object.entries(checks)) {
+    let result;
+    try { result = await check(); } catch { result = 'unavailable'; }
+    for (const state of Array.isArray(result) ? result : [result]) {
+      if (state === 'ready') continue;
+      if (state === 'skipped') {
+        skipped++;
+        continue;
+      }
+      const severity = /^(low |timeout|unavailable)/.test(state) ? 'warning' : 'error';
+      rows.push(`${severity} ${name}: ${state}`);
     }
-    const severity = /^(low |timeout|unavailable)/.test(state) ? 'warning' : 'error';
-    rows.push(`${severity} ${name}: ${state}`);
   }
-  if (!rows.length) {
-    const summary = '0 issues';
-    rows.push(skipped ? `neutral ${summary} (${skipped} skipped)` : `ok ${summary}`);
-  }
-  // An aborted fetch can leave DNS work pending. Don't hold up the menu after the report.
-  process.stdout.write(rows.join('\n') + '\n', () => process.exit(0));
-}
-
-function probe(check, fallback = 'unavailable') {
-  try { return check(); } catch { return fallback; }
-}
-
-async function main() {
-  // Overlap the two slow probes with the local filesystem checks.
-  const connection = network();
-  const browser = browserChecks(agent);
-  const mounts = probe(mountOptions, null);
-  const volumes = access(mounts, [['pi-data', agent], ['tools', tools]]);
-  const paths = [['/workdir', workdir]];
-  if (mounts?.has('/readonly')) paths.push(['/readonly', '/readonly']);
-  const workspace = access(mounts, paths);
-  const protection = probe(security);
-  const space = probe(storage);
-  const [playwright, sandbox] = await browser;
-  report({
-    Network: await connection,
-    Volumes: volumes,
-    Workspace: workspace,
-    Security: protection,
-    Playwright: playwright,
-    'Browser sandbox': sandbox,
-    Storage: space,
-  });
+  if (!rows.length) rows.push(skipped ? `neutral 0 issues (${skipped} skipped)` : 'ok 0 issues');
+  console.log(rows.join('\n'));
 }
 
 main().catch(() => { process.exitCode = 1; });

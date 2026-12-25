@@ -38,7 +38,6 @@ class StartupTests(unittest.TestCase):
         shutil.copyfile(SCRIPT.with_name("browser-status.cjs"), bin_dir / "browser-status.cjs")
         self.options = self.root / "checks.json"
         self.options.write_text("{}")
-        self.network_calls = self.root / "network-calls"
         shutil.copyfile(Path(__file__).with_name("startup-fixture.cjs"), bin_dir / "fixture.cjs")
         self.checker = bin_dir / "system-checks.cjs"
         self.checker.write_text('require("./fixture.cjs");\n' + SCRIPT.with_name(self.checker.name).read_text())
@@ -147,7 +146,7 @@ class StartupTests(unittest.TestCase):
         log = self.mock_browser()
         output = self.menu("m\nc\n")
         self.assertEqual(output.count("0 issues"), 2)
-        self.assertEqual(len(self.network_calls.read_text().splitlines()), 1)
+        self.assertNotIn("Network:", output)
         launch, closed = log.read_text().splitlines()
         call = json.loads(launch)
         self.assertEqual(call["profile"], "")
@@ -157,17 +156,15 @@ class StartupTests(unittest.TestCase):
 
     def test_browser_failure_does_not_retry_or_block_pi(self):
         for error, message in [
-            ('Check failed: sys_chroot("/proc/self/fdinfo/") == 0\n'
-             'Zygote process exited prematurely (namespace sandbox)', "blocked (chroot)"),
-            ("Zygote process exited prematurely (namespace sandbox)", "blocked (namespace)"),
-            ("Chromium sandboxing failed!", "blocked"),
-            ("No usable sandbox!", "blocked"),
-            ("missing executable", "failed"),
+            ('Check failed: sys_chroot("/proc/self/fdinfo/")', "sandbox blocked"),
+            ("Zygote process exited prematurely (namespace sandbox)", "sandbox blocked"),
+            ("No usable sandbox!", "sandbox blocked"),
+            ("unexpected exit", "Chromium launch failed"),
         ]:
             with self.subTest(error=error):
                 log = self.mock_browser(error + " private details")
                 output = self.menu("0\n")
-                self.assertIn("Browser sandbox: " + message, output)
+                self.assertIn("Browser: " + message, output)
                 self.assertNotIn("0 issues", output)
                 self.assertNotIn("private details", output)
                 self.assertIn("PI_CWD=", output)
@@ -181,12 +178,12 @@ class StartupTests(unittest.TestCase):
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "true"
         for config in [{"enabled": False}, {"command": "custom"}]:
             self.mcp.write_text(json.dumps({"mcpServers": {"playwright": config}}))
-            self.assertIn("0 issues (2 skipped)", self.menu())
+            self.assertIn("0 issues (1 skipped)", self.menu())
         self.mcp.unlink()
-        self.assertIn("Playwright: MCP missing", self.menu())
+        self.assertIn("Browser: MCP missing", self.menu())
         self.mcp.write_text("invalid private data")
         output = self.menu()
-        self.assertIn("Playwright: invalid configuration", output)
+        self.assertIn("Browser: invalid mcp.json", output)
         self.assertNotIn("private data", output)
         self.assertFalse(log.exists())
 
@@ -194,38 +191,31 @@ class StartupTests(unittest.TestCase):
         log = self.mock_browser()
         binary = self.root / "chromium"
         binary.chmod(0o644)
-        self.assertIn("Playwright: Chromium not executable", self.menu())
+        self.assertIn("Browser: Chromium unavailable", self.menu())
         binary.unlink()
         output = self.menu()
         self.assertNotIn("0 issues", output)
         self.assertNotIn("skipped", output)
-        self.assertIn("Playwright: Chromium missing", output)
-        self.assertNotIn("Browser sandbox:", output)
+        self.assertIn("Browser: Chromium unavailable", output)
         (self.script.parent / "playwright-mcp").unlink()
-        self.assertIn("Playwright: MCP missing", self.menu())
+        self.assertIn("Browser: Playwright MCP missing", self.menu())
         self.assertFalse(log.exists())
 
-    def test_connectivity_fallback_and_failures(self):
+    def test_only_host_mounts_need_menu_permission_checks(self):
         self.mock_browser()
-        self.options.write_text(json.dumps({"fallback": True}))
+        for path, name in [(self.workdir, '/workdir'), ('/readonly', '/readonly')]:
+            with self.subTest(path=path):
+                self.options.write_text(json.dumps({"denied": str(path)}))
+                self.assertIn(f"Filesystem: {name} inaccessible", self.menu())
+        self.options.write_text(json.dumps({"denied": str(self.root / '.pi/agent')}))
         self.assertIn("0 issues", self.menu())
-        self.assertEqual(self.network_calls.read_text().splitlines(), [
-            "HEAD https://registry.npmjs.org/-/ping", "HEAD https://pypi.org/simple/"])
-        for problem in ("timeout", "offline"):
-            with self.subTest(problem=problem):
-                self.options.write_text(json.dumps({problem: True}))
-                output = self.menu("0\n")
-                self.assertIn("Network: " + problem, output)
-                self.assertNotIn("private", output)
-                self.assertNotIn("0 issues", output)
-                self.assertIn("PI_CWD=", output)
 
     def test_optional_reference_mount_must_be_read_only_when_present(self):
         self.mock_browser()
         self.options.write_text(json.dumps({"missing": "/readonly"}))
         self.assertIn("0 issues", self.menu())
         self.options.write_text(json.dumps({"writable": True}))
-        self.assertIn("Workspace: /readonly mounted writable", self.menu())
+        self.assertIn("Filesystem: /readonly mounted writable", self.menu())
 
     def test_mount_and_security_checks(self):
         self.mock_browser()
@@ -233,11 +223,13 @@ class StartupTests(unittest.TestCase):
                                             "readonly": str(self.workdir), "seccomp": 0}))
         output = self.menu()
         self.assertNotIn("0 issues", output)
-        self.assertIn("Volumes: tools not mounted", output)
-        self.assertIn("Workspace: /workdir not writable", output)
+        self.assertIn("Filesystem: tools not mounted", output)
+        self.assertIn("Filesystem: /workdir not writable", output)
         self.assertIn("Security: reduced", output)
         self.options.write_text(json.dumps({"missing": str(self.root / ".pi" / "agent")}))
-        self.assertIn("Volumes: pi-data not mounted", self.menu())
+        self.assertIn("Filesystem: pi-data not mounted", self.menu())
+        self.options.write_text(json.dumps({"readonly": str(self.root / "tools")}))
+        self.assertIn("Filesystem: tools not writable", self.menu())
 
     def test_storage_thresholds_and_colors(self):
         self.mock_browser()
@@ -274,7 +266,6 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(status, 0, output)
                 self.assertIn(expected, output.splitlines())
                 self.assertNotIn("Selection:", output)
-                self.assertFalse(self.network_calls.exists())
                 self.assertFalse(log.exists())
 
     def test_select_project_and_preserve_pi_exit_status(self):
