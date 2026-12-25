@@ -1,0 +1,17 @@
+# Only the selected fragment is inherited by pi. Never bind a fallback host path.
+services:
+  default-workspace: {}
+  playwright-workspace: &playwright
+    security_opt:
+      - seccomp=./docker/seccomp/playwright.json
+
+  default-workspace-readonly: &readonly
+    volumes:
+      - type: bind
+        source: ${HOST_READONLY:-}
+        target: /readonly
+        read_only: true
+        bind:
+          create_host_path: false
+  playwright-workspace-readonly:
+    <<: [*playwright, *readonly]

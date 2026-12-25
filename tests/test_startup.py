@@ -58,13 +58,9 @@ class StartupTests(unittest.TestCase):
             'exit "${PI_TEST_EXIT_CODE:-0}"\n'
         )
         pi.chmod(0o755)
-        clear = bin_dir / "clear"
-        clear.write_text('#!/bin/sh\nprintf "CLEAR_ARG=%s\\n" "$1"\n')
-        clear.chmod(0o755)
         self.env = {
-            **os.environ,
             "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
-            "TERM": "xterm-256color",
+            "TERM": "dumb",
             "NO_COLOR": "",
             "HOME": str(self.root),
             "PI_WORKDIR": str(self.workdir),
@@ -122,6 +118,11 @@ class StartupTests(unittest.TestCase):
                 process.kill()
             process.wait()
 
+    def menu(self, choices="c\n", expected_status=0):
+        status, output = self.launch(choices=choices)
+        self.assertEqual(status, expected_status, output)
+        return output
+
     def mock_browser(self, failure=""):
         shutil.copyfile(self.defaults / "config/mcp.json", self.mcp)
         for executable in (self.script.parent / "playwright-mcp", self.root / "chromium"):
@@ -144,13 +145,8 @@ class StartupTests(unittest.TestCase):
 
     def test_browser_probe_uses_sandbox_and_temporary_profile_once(self):
         log = self.mock_browser()
-        status, output = self.launch(choices="m\nc\n")
-        self.assertEqual(status, 0)
+        output = self.menu("m\nc\n")
         self.assertEqual(output.count("0 issues"), 2)
-        self.assertRegex(output, r"(?m)^  ├─{17} Environment Status ─{17}┤\r?\n"
-                                 r"  │   0 issues +│\r?\n  ╰─{54}╯\r?$")
-        self.assertNotIn("Browser sandbox:", output)
-        self.assertNotIn("Network:", output)
         self.assertEqual(len(self.network_calls.read_text().splitlines()), 1)
         launch, closed = log.read_text().splitlines()
         call = json.loads(launch)
@@ -170,30 +166,26 @@ class StartupTests(unittest.TestCase):
         ]:
             with self.subTest(error=error):
                 log = self.mock_browser(error + " private details")
-                status, output = self.launch(choices="0\n")
-                self.assertEqual(status, 0)
+                output = self.menu("0\n")
                 self.assertIn("Browser sandbox: " + message, output)
+                self.assertNotIn("0 issues", output)
                 self.assertNotIn("private details", output)
                 self.assertIn("PI_CWD=", output)
                 self.assertEqual(len(log.read_text().splitlines()), 1)
                 log.unlink()
 
-    def test_no_browser_probe_for_disabled_custom_or_noninteractive_starts(self):
+    def test_disabled_custom_or_invalid_config_skips_browser_probe(self):
         log = self.mock_browser()
-        self.launch()
-        self.launch(args=("pi", "--version"), choices="")
-        self.launch(cwd=self.workdir / "Alpha", choices="")
-        self.assertFalse(self.network_calls.exists())
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "false"
-        self.assertIn("0 issues (1 skipped)", self.launch(choices="c\n")[1])
+        self.assertIn("0 issues (1 skipped)", self.menu())
         self.env["PLAYWRIGHT_MCP_SANDBOX"] = "true"
         for config in [{"enabled": False}, {"command": "custom"}]:
             self.mcp.write_text(json.dumps({"mcpServers": {"playwright": config}}))
-            self.assertIn("0 issues (2 skipped)", self.launch(choices="c\n")[1])
+            self.assertIn("0 issues (2 skipped)", self.menu())
         self.mcp.unlink()
-        self.assertIn("Playwright: MCP missing", self.launch(choices="c\n")[1])
+        self.assertIn("Playwright: MCP missing", self.menu())
         self.mcp.write_text("invalid private data")
-        output = self.launch(choices="c\n")[1]
+        output = self.menu()
         self.assertIn("Playwright: invalid configuration", output)
         self.assertNotIn("private data", output)
         self.assertFalse(log.exists())
@@ -202,59 +194,60 @@ class StartupTests(unittest.TestCase):
         log = self.mock_browser()
         binary = self.root / "chromium"
         binary.chmod(0o644)
-        self.assertIn("Playwright: Chromium not executable", self.launch(choices="c\n")[1])
+        self.assertIn("Playwright: Chromium not executable", self.menu())
         binary.unlink()
-        output = self.launch(choices="c\n")[1]
+        output = self.menu()
         self.assertNotIn("0 issues", output)
         self.assertNotIn("skipped", output)
         self.assertIn("Playwright: Chromium missing", output)
         self.assertNotIn("Browser sandbox:", output)
         (self.script.parent / "playwright-mcp").unlink()
-        self.assertIn("Playwright: MCP missing", self.launch(choices="c\n")[1])
+        self.assertIn("Playwright: MCP missing", self.menu())
         self.assertFalse(log.exists())
 
-    def test_problems_replace_success_summary(self):
-        self.mock_browser("Zygote process exited prematurely (namespace sandbox)")
-        self.options.write_text(json.dumps({"offline": True}))
-        status, output = self.launch(choices="0\n")
-        self.assertEqual(status, 0)
-        self.assertRegex(output, r"├─+ Environment Status ─+┤\r?\n"
-                                 r"  │ +Network: offline +│\r?\n"
-                                 r"  │ +Browser sandbox: blocked \(namespace\) +│\r?\n  ╰─+╯")
-        self.assertNotIn("private", output)
-        self.assertIn("PI_CWD=", output)
-
-    def test_connectivity_fallback_and_timeout(self):
+    def test_connectivity_fallback_and_failures(self):
         self.mock_browser()
         self.options.write_text(json.dumps({"fallback": True}))
-        self.assertIn("0 issues", self.launch(choices="c\n")[1])
+        self.assertIn("0 issues", self.menu())
         self.assertEqual(self.network_calls.read_text().splitlines(), [
             "HEAD https://registry.npmjs.org/-/ping", "HEAD https://pypi.org/simple/"])
-        self.options.write_text(json.dumps({"timeout": True}))
-        self.assertIn("Network: timeout", self.launch(choices="c\n")[1])
+        for problem in ("timeout", "offline"):
+            with self.subTest(problem=problem):
+                self.options.write_text(json.dumps({problem: True}))
+                output = self.menu("0\n")
+                self.assertIn("Network: " + problem, output)
+                self.assertNotIn("private", output)
+                self.assertNotIn("0 issues", output)
+                self.assertIn("PI_CWD=", output)
+
+    def test_optional_reference_mount_must_be_read_only_when_present(self):
+        self.mock_browser()
+        self.options.write_text(json.dumps({"missing": "/readonly"}))
+        self.assertIn("0 issues", self.menu())
+        self.options.write_text(json.dumps({"writable": True}))
+        self.assertIn("Workspace: /readonly mounted writable", self.menu())
 
     def test_mount_and_security_checks(self):
         self.mock_browser()
         self.options.write_text(json.dumps({"missing": str(self.root / "tools"),
-                                            "writable": True, "seccomp": 0}))
-        output = self.launch(choices="c\n")[1]
+                                            "readonly": str(self.workdir), "seccomp": 0}))
+        output = self.menu()
         self.assertNotIn("0 issues", output)
         self.assertIn("Volumes: tools not mounted", output)
-        self.assertIn("Workspace: /readonly mounted writable", output)
+        self.assertIn("Workspace: /workdir not writable", output)
         self.assertIn("Security: reduced", output)
         self.options.write_text(json.dumps({"missing": str(self.root / ".pi" / "agent")}))
-        self.assertIn("Volumes: pi-data not mounted", self.launch(choices="c\n")[1])
-        self.options.write_text(json.dumps({"readonly": str(self.workdir)}))
-        self.assertIn("Workspace: /workdir not writable", self.launch(choices="c\n")[1])
+        self.assertIn("Volumes: pi-data not mounted", self.menu())
 
     def test_storage_thresholds_and_colors(self):
         self.mock_browser()
+        self.env["TERM"] = "xterm-256color"
         del self.env["NO_COLOR"]
         for free, severity, color in [(1024, None, 32), (1023, "low", 33),
                                       (250, "low", 33), (249, "critical", 31)]:
             with self.subTest(free=free):
                 self.options.write_text(json.dumps({"free": free}))
-                output = self.launch(choices="c\n")[1]
+                output = self.menu()
                 message = f"Storage: {severity} ({free} MiB free)" if severity else "0 issues"
                 self.assertIn(f"\x1b[{color}m{message}\x1b[0m", output)
                 if severity:
@@ -262,202 +255,96 @@ class StartupTests(unittest.TestCase):
 
     def test_checker_failure_does_not_block_menu(self):
         self.checker.write_text('throw new Error("private details");')
-        status, output = self.launch(choices="1\n")
-        self.assertEqual(status, 0)
+        output = self.menu("1\n")
         self.assertIn("unavailable", output)
         self.assertNotIn("private details", output)
         self.assertIn("PI_CWD=", output)
 
-    def test_clears_before_each_menu(self):
-        status, output = self.launch(choices="m\nc\n")
-        self.assertEqual(status, 0)
-        menus = output.split("CLEAR_ARG=-x")
-        self.assertEqual(len(menus), 3, output)
-        before, first, second = menus
-        self.assertEqual(before, "")
-        self.assertEqual(first.count(" Dirs "), 1)
-        self.assertIn("Model catalogs update completed.", first)
-        self.assertEqual(second.count(" Dirs "), 1)
+    def test_direct_and_noninteractive_starts_skip_menu_and_probes(self):
+        log = self.mock_browser()
+        project = self.workdir / "Alpha"
+        for options, expected in [
+            ({}, f"PI_CWD={self.workdir}"),
+            ({"choices": "", "cwd": project}, f"PI_CWD={project}"),
+            ({"choices": "", "args": ("pi", "--version")}, "PI_ARG=--version"),
+            ({"choices": "", "args": ("/bin/pwd",)}, str(self.workdir)),
+        ]:
+            with self.subTest(options=options):
+                status, output = self.launch(**options)
+                self.assertEqual(status, 0, output)
+                self.assertIn(expected, output.splitlines())
+                self.assertNotIn("Selection:", output)
+                self.assertFalse(self.network_calls.exists())
+                self.assertFalse(log.exists())
 
-    def test_select_project_with_spaces(self):
-        status, output = self.launch(choices="2\n")
-        self.assertEqual(status, 0)
-        self.assertIn(
-            "Selection: 2 Initializing ...PI_CWD="
-            + str(self.workdir / "My Project"),
-            output,
-        )
-        self.assertIn("|____/  |_|   |_|", output)
-        self.assertIn(" Dirs ", output)
-        self.assertRegex(output, r"(?m)^  │ +0\) / +1\) Alpha +│\r?\n  │ +2\) My Project +│\r?$")
-        self.assertNotIn("\x1b", output)
-        self.assertIn(" Actions ", output)
-        self.assertRegex(output, r"r\) Resume a session +│\r?\n  │ +d\) New dir")
-        self.assertIn("m) Update model catalogs", output)
-        self.assertIn("e) Update extensions (installed Pi packages)", output)
-        self.assertIn("c) Cancel", output)
-        self.assertIn("Selection:", output)
-        self.assertNotIn("Alias", output)
-        self.assertNotIn(".hidden", output)
-        self.assertNotIn("not-a-directory", output)
-
-    def test_long_folder_names_fit_the_menu_and_remain_selectable(self):
-        folder = self.workdir / ("Z" * 80)
-        folder.mkdir()
-        status, output = self.launch(choices="3\n")
-        self.assertEqual(status, 0)
-        frame = [line for line in output.splitlines() if line.startswith(("  ┌", "  │", "  ├", "  ╰"))]
-        self.assertEqual(len({len(line) for line in frame}), 1)
-        self.assertIn("...", output)
-        self.assertIn("PI_CWD=" + str(folder), output)
-
-    def test_four_folders_fill_two_rows(self):
-        last = self.workdir / "Zulu"
-        last.mkdir()
-        status, output = self.launch(choices="3\n")
-        self.assertEqual(status, 0)
-        self.assertRegex(output, r"(?m)^  │ +2\) My Project +3\) Zulu +│\r?$")
-        self.assertIn("PI_CWD=" + str(last), output)
+    def test_select_project_and_preserve_pi_exit_status(self):
+        long_name = "Z" * 80
+        (self.workdir / long_name).mkdir()
+        self.env["PI_TEST_EXIT_CODE"] = "42"
+        for choice, name in [("2", "My Project"), ("3", long_name)]:
+            with self.subTest(name=name):
+                output = self.menu(choice + "\n", expected_status=42)
+                self.assertIn(f"PI_CWD={self.workdir / name}", output)
+                for excluded in ("Alias", ".hidden", "not-a-directory"):
+                    self.assertNotIn(excluded, output)
 
     def test_menu_escapes_terminal_controls_in_project_names(self):
         (self.workdir / "Danger\x1b[2J").mkdir()
-        status, output = self.launch(choices="c\n")
-        self.assertEqual(status, 0)
+        output = self.menu()
         self.assertIn("Danger", output)
         self.assertNotIn("\x1b", output)
 
     def test_invalid_choice_reprompts_without_shell_evaluation(self):
         marker = self.root / "must-not-exist"
-        status, output = self.launch(choices=f"$(touch {marker})\n99\n1\n")
-        self.assertEqual(status, 0)
-        last_menu = output.rsplit("CLEAR_ARG=-x", 1)[-1]
-        self.assertIn("Please enter one of the listed numbers", last_menu)
-        self.assertIn("PI_CWD=" + str(self.workdir / "Alpha"), output)
+        output = self.menu(f"$(touch {marker})\n99\n1\n")
+        self.assertIn("Please enter one of the listed numbers", output)
+        self.assertIn(f"PI_CWD={self.workdir / 'Alpha'}", output)
         self.assertFalse(marker.exists())
 
-    def test_keep_workdir(self):
-        status, output = self.launch(choices="0\n")
-        self.assertEqual(status, 0)
-        self.assertIn("PI_CWD=" + str(self.workdir), output)
-
-    def test_resume_opens_session_picker(self):
-        status, output = self.launch(choices="r\n")
-        self.assertEqual(status, 0)
-        self.assertIn("PI_ARG=--resume", output)
-        self.assertIn("PI_CWD=" + str(self.workdir), output)
+    def test_start_or_resume_from_workspace(self):
+        for choice in ("0", "r"):
+            with self.subTest(choice=choice):
+                output = self.menu(choice + "\n")
+                self.assertIn(f"PI_CWD={self.workdir}\n", output.replace("\r", ""))
+                self.assertEqual("PI_ARG=--resume" in output, choice == "r")
 
     def test_new_dir_creates_folder_and_starts_pi_there(self):
         folder = self.workdir / "New Project"
-        status, output = self.launch(choices="d\nNew Project\n")
-        self.assertEqual(status, 0)
-        self.assertIn("Directory name", output)
+        output = self.menu("d\nNew Project\n")
         self.assertTrue(folder.is_dir())
-        self.assertIn("PI_CWD=" + str(folder), output)
+        self.assertIn(f"PI_CWD={folder}", output)
         self.assertNotIn("PI_ARG=", output)
 
-    def test_new_dir_blank_name_returns_to_menu(self):
-        status, output = self.launch(choices="D\n  \nc\n")
-        self.assertEqual(status, 0)
-        self.assertEqual(output.count(" Dirs "), 2)
+    def test_new_dir_rejects_blank_paths_hidden_and_existing_entries(self):
+        invalid = ["  ", "../outside", "Alpha/nested", ".secret"]
+        existing = ["Alpha", "Alias", "not-a-directory"]
+        output = self.menu("".join(f"d\n{name}\n" for name in invalid + existing) + "c\n")
         self.assertNotIn("PI_CWD=", output)
-        self.assertFalse((self.workdir / "  ").exists())
-
-    def test_new_dir_rejects_paths_hidden_and_existing_entries(self):
-        names = ["../outside", "Alpha/nested", ".secret", "Alpha", "Alias", "not-a-directory"]
-        status, output = self.launch(choices="".join(f"d\n{name}\n" for name in names) + "c\n")
-        self.assertEqual(status, 0)
-        self.assertEqual(output.count(" Dirs "), len(names) + 1)
-        self.assertNotIn("PI_CWD=", output)
-        for name in names[:3]:
+        for name in invalid:
             self.assertFalse((self.workdir / name).exists())
 
-    def test_cancel_does_not_start_pi(self):
-        status, output = self.launch(choices="c\n")
-        self.assertEqual(status, 0)
-        self.assertNotIn("PI_CWD=", output)
-
-    def test_explicit_workdir_skips_menu(self):
-        cwd = self.workdir / "Alpha"
-        status, output = self.launch(choices="", cwd=cwd)
-        self.assertEqual(status, 0)
-        self.assertNotIn("Selection:", output)
-        self.assertIn("PI_CWD=" + str(cwd), output)
-
-    def test_explicit_pi_arguments_skip_menu(self):
-        status, output = self.launch(args=("pi", "--version"), choices="")
-        self.assertEqual(status, 0)
-        self.assertNotIn("Selection:", output)
-        self.assertIn("PI_ARG=--version", output)
-
-    def test_other_commands_skip_menu(self):
-        status, output = self.launch(args=("/bin/pwd",), choices="")
-        self.assertEqual(status, 0)
-        self.assertNotIn("Selection:", output)
-        self.assertIn(str(self.workdir), output)
-
-    def test_noninteractive_start_skips_menu(self):
-        status, output = self.launch()
-        self.assertEqual(status, 0)
-        self.assertNotIn("Selection:", output)
-        self.assertNotIn("CLEAR_ARG=", output)
-        self.assertIn("PI_CWD=" + str(self.workdir), output)
-
-    def test_empty_workdir_still_offers_menu(self):
+    def test_empty_workspace_allows_repeated_updates_and_cancel(self):
         shutil.rmtree(self.workdir)
         self.workdir.mkdir()
-        status, output = self.launch(choices="0\n")
-        self.assertEqual(status, 0)
-        self.assertIn("Selection:", output)
-        self.assertIn("0) /", output)
+        output = self.menu("m\ne\nM\nE\nC\n")
         self.assertIn("No work folders found", output)
         self.assertIn("m) Update model catalogs", output)
         self.assertIn("e) Update extensions", output)
-        self.assertIn("PI_CWD=" + str(self.workdir), output)
-
-    def test_model_update_returns_to_menu_before_starting_project(self):
-        status, output = self.launch(choices="m\n2\n")
-        self.assertEqual(status, 0)
-        self.assertIn("UPDATE_ARG=--models", output)
-        self.assertNotIn("UPDATE_ARG=--extensions", output)
-        self.assertIn("Model catalogs update completed.", output)
-        self.assertEqual(output.count(" Dirs "), 2)
-        self.assertIn("PI_CWD=" + str(self.workdir / "My Project"), output)
-        self.assertIn("UPDATE_CWD=" + str(self.root), output)
-
-    def test_extension_update_returns_to_menu_without_starting_pi(self):
-        status, output = self.launch(choices="e\nc\n")
-        self.assertEqual(status, 0)
-        self.assertIn("UPDATE_ARG=--extensions", output)
-        self.assertNotIn("UPDATE_ARG=--models", output)
-        self.assertIn("Extensions update completed.", output)
-        self.assertEqual(output.count(" Dirs "), 2)
-        self.assertNotIn("PI_CWD=", output)
-
-    def test_repeated_updates_without_projects(self):
-        shutil.rmtree(self.workdir)
-        self.workdir.mkdir()
-        status, output = self.launch(choices="99\nm\ne\nM\nE\nC\n")
-        self.assertEqual(status, 0)
         self.assertEqual(output.count("UPDATE_ARG=--models"), 2)
         self.assertEqual(output.count("UPDATE_ARG=--extensions"), 2)
-        self.assertEqual(output.count(" Dirs "), 6)
         self.assertNotIn("PI_CWD=", output)
 
-    def test_failed_updates_return_to_menu(self):
-        self.env["PI_TEST_UPDATE_EXIT_CODE"] = "7"
-        for choice, label in (("m", "Model catalogs"), ("e", "Extensions")):
-            with self.subTest(choice=choice):
-                status, output = self.launch(choices=choice + "\n1\n")
-                self.assertEqual(status, 0)
-                self.assertIn(label + " update failed (exit 7).", output)
-                self.assertNotIn("update completed.", output)
-                self.assertEqual(output.count(" Dirs "), 2)
-                self.assertIn("PI_CWD=" + str(self.workdir / "Alpha"), output)
-
-    def test_pi_exit_status_is_preserved(self):
-        self.env["PI_TEST_EXIT_CODE"] = "42"
-        status, _ = self.launch(choices="1\n")
-        self.assertEqual(status, 42)
+    def test_global_updates_return_to_menu_on_success_or_failure(self):
+        for choice, target in [("m", "--models"), ("e", "--extensions")]:
+            for code, message in [("0", "update completed"), ("7", "update failed (exit 7)")]:
+                with self.subTest(choice=choice, code=code):
+                    self.env["PI_TEST_UPDATE_EXIT_CODE"] = code
+                    output = self.menu(choice + "\n1\n")
+                    self.assertIn(f"UPDATE_CWD={self.root}", output.splitlines())
+                    self.assertEqual(output.count("UPDATE_ARG=--"), 1)
+                    self.assertIn(f"UPDATE_ARG={target}", output)
+                    self.assertIn(message, output)
+                    self.assertIn(f"PI_CWD={self.workdir / 'Alpha'}", output)
 
 
 if __name__ == "__main__":

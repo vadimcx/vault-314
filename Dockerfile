@@ -3,13 +3,13 @@
 # ==========================================
 # Base image versions
 # ==========================================
-ARG UBUNTU_VERSION
-ARG NODE_VERSION
-ARG UV_VERSION
+ARG UBUNTU_VERSION=26.04
+ARG NODE_VERSION=26-bookworm-slim
+ARG UV_VERSION=0.13.10
 
 # Only the selected npm version is copied into the runtime image.
 FROM node:${NODE_VERSION} AS node-runtime
-ARG NPM_VERSION
+ARG NPM_VERSION=12.2.3
 RUN --mount=type=cache,target=/root/.npm \
     npm install -g --prefix /opt/npm --ignore-scripts --no-fund "npm@${NPM_VERSION}"
 
@@ -65,7 +65,7 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # ==========================================
 # Microsoft Playwright MCP
 # ==========================================
-ARG PLAYWRIGHT_MCP_VERSION
+ARG PLAYWRIGHT_MCP_VERSION=0.0.86
 
 RUN --mount=type=cache,target=/root/.npm \
     npm install -g --ignore-scripts --no-fund "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}"
@@ -90,7 +90,7 @@ RUN --mount=type=cache,id=vault-apt-lists-${TARGETARCH},target=/var/lib/apt/list
     fi
 
 # Keep frequent tool updates downstream of the browser download.
-ARG PI_VERSION
+ARG PI_VERSION=1.11.0
 
 RUN --mount=type=cache,target=/root/.npm \
     npm install -g --ignore-scripts --no-fund "@earendil-works/pi-coding-agent@${PI_VERSION}"

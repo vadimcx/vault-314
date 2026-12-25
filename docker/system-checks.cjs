@@ -108,7 +108,9 @@ async function main() {
   const browser = browserChecks(agent);
   const mounts = probe(mountOptions, null);
   const volumes = access(mounts, [['pi-data', agent], ['tools', tools]]);
-  const workspace = access(mounts, [['/workdir', workdir], ['/readonly', '/readonly']]);
+  const paths = [['/workdir', workdir]];
+  if (mounts?.has('/readonly')) paths.push(['/readonly', '/readonly']);
+  const workspace = access(mounts, paths);
   const protection = probe(security);
   const space = probe(storage);
   const [playwright, sandbox] = await browser;

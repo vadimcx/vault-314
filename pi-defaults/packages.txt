@@ -1,11 +1,4 @@
-# Pi packages (extensions, skills, prompts, themes)
-
-# Latest npm releases (updatable from the start menu)
+# Install on first setup. Use the start menu to update unpinned packages.
 npm:pi-web-access
 npm:pi-subagents
 npm:@juicesharp/rpiv-ask-user-question
-
-# Pinned alternatives: replace the matching line above to use a fixed version.
-# npm:pi-web-access@0.49.0
-# npm:pi-subagents@0.91.0
-# npm:@juicesharp/rpiv-ask-user-question@2.16.0

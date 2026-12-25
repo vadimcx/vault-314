@@ -4,7 +4,7 @@
 ## Environment
 
 - You run as the non-root user `vault` inside a Linux Docker container. Do not assume access to the host filesystem or host services.
-- Work in `/workdir` or its subdirectories. Read-only references are under `/readonly`.
+- Work in `/workdir` or its subdirectories. If mounted, read-only references are under `/readonly`.
 - Writes and deletions in writable mounts affect real host files.
 - Pi configuration persists in `/home/vault/.pi/agent`; user tools persist in `/home/vault/tools`. Changes elsewhere may be lost when the container is removed.
 
